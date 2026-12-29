@@ -1,0 +1,22 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'expo.modules.kannadaspeech'
+version = '1.0.0'
+
+android {
+  namespace 'expo.modules.kannadaspeech'
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+    consumerProguardFiles 'consumer-rules.pro'
+  }
+  // Bundle the same checked-in weights and tokenizer as the iOS target.
+  sourceSets.main.assets.srcDir('../ios/Resources')
+}
+
+dependencies {
+  implementation 'com.microsoft.onnxruntime:onnxruntime-android:1.24.3'
+}

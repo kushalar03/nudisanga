@@ -1,0 +1,21 @@
+Kannada IndicConformer 120M, INT8 CTC ONNX export
+Upstream model: AI4Bharat, IIT Madras
+Export: OpenVoiceOS, repository ai4bharat-indicconformer-kn-onnx
+Revision: 55b6f618ade2fc7cf8127f1c6778ea069961fb8c
+Public export license: MIT (declared in the model card)
+https://huggingface.co/OpenVoiceOS/ai4bharat-indicconformer-kn-onnx/tree/55b6f618ade2fc7cf8127f1c6778ea069961fb8c
+https://huggingface.co/ai4bharat/indicconformer_stt_kn_hybrid_ctc_rnnt_large
+
+NeMo 80-bin convolutional frontend: onnx-asr 0.13.0, Ilya Stupakov (MIT).
+See onnx-asr-LICENSE.txt.
+https://pypi.org/project/onnx-asr/0.13.0/
+
+Kannada reference recordings are synthetic speech rendered in the Anu voice
+using AI4Bharat and Hugging Face Indic Parler-TTS (Apache 2.0 checkpoint).
+The text is authored for Kannada Daily. The TTS checkpoint is not distributed.
+https://huggingface.co/ai4bharat/indic-parler-tts
+
+SHA-256:
+40f8b318a22bb2f1ba943bb7d897369776707b98b746821e914420aa82619813  model.int8.onnx
+090a14e8900722258e715b78b9de35a0d74d04cca537d16fd09811e263b3f84e  nemo80_conv.onnx
+824b76f9295353912cc416dbf3c85d111ab397a2813108c7c171e9d75233b4cf  vocab.txt
