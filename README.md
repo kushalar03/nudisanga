@@ -6,7 +6,7 @@ NudiSanga teaches Kannada with explanations in English, Hindi, or Kannada. Study
 
 ## Try it
 
-- Get an Android APK from [Kannada Daily Releases](https://github.com/kushalar03/kannada-daily-downloads/releases).
+- Get an Android APK from [Kannada Daily Releases](https://github.com/kushalar03/nudisanga/releases/download/v1.0.11/NudiSanga-1.0.11.apk).
 - For a quick speech check, open **First hellos** or **At the tea stall** in a native build, enable airplane mode with Wi-Fi off, and try **Reply in Kannada**.
 - The GitHub iOS archive is for the iPhone simulator. A physical iPhone requires a separately signed device build.
 
