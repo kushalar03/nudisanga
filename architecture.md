@@ -1,4 +1,4 @@
-# Kannada Daily architecture and design
+# NudiSanga architecture and design
 
 ## Visual system
 

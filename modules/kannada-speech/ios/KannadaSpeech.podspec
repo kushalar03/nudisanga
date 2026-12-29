@@ -1,10 +1,10 @@
 Pod::Spec.new do |spec|
   spec.name = 'KannadaSpeech'
   spec.version = '1.0.0'
-  spec.summary = 'Offline Kannada reply recognition for Kannada Daily'
+  spec.summary = 'Offline Kannada reply recognition for NudiSanga'
   spec.homepage = 'https://github.com/AI4Bharat/IndicConformerASR'
   spec.license = { :type => 'MIT' }
-  spec.author = 'Kannada Daily'
+  spec.author = 'NudiSanga'
   spec.platform = :ios, '16.4'
   spec.swift_version = '5.9'
   spec.source = { :git => '' }

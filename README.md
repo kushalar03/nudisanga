@@ -1,6 +1,6 @@
 # NudiSanga
 
-**Offline conversation practice for everyday Kannada.** Published builds currently use the name Kannada Daily.
+**Offline conversation practice for everyday Kannada.** Earlier builds were called Kannada Daily.
 
 NudiSanga teaches Kannada with explanations in English, Hindi, or Kannada. Study through 40 draft sessions across eight units, from first greetings and ordering tea to shopping, commuting, and making appointments. Save useful phrases, rehearse both sides of a scenario in **Speak**, and revisit difficult lines in **Review**.
 
@@ -52,4 +52,4 @@ The [implementation plan](implementation-plan.md) describes the curriculum, lang
 
 ## Licensing and attribution
 
-The project source is currently maintained privately. [Speech attribution](modules/kannada-speech/ios/Resources/model-attribution.txt) records the recognition model, frontend, and synthetic reference audio sources. Third-party components and models retain their original licenses.
+The original software source code and associated developer documentation are available under the [MIT License](LICENSE). The license scope excludes the project name and logo, curriculum content, illustrations, audio recordings, and model artifacts. [Speech attribution](modules/kannada-speech/ios/Resources/model-attribution.txt) records the recognition model, frontend, and synthetic reference audio sources. Third-party components and models retain their original licenses.

@@ -74,6 +74,6 @@ Thumbs.db
 .webdev/
 /.account-test/
 /.signing/
-/.srl/
+/.srl
 /.manus-starter-init.json
 /server/accounts-runtime/account-server.cjs

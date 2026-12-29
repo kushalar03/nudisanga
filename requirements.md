@@ -1,4 +1,4 @@
-# Product requirements — Kannada Daily
+# Product requirements — NudiSanga
 
 ## Product goal
 Help adult beginners build confidence in practical, day-to-day spoken Kannada through short lessons and realistic conversations. Kannada is the only target language. Instructions, grammar notes and translations are available in English, Hindi, or Kannada, selected by the learner. Taught phrases retain Hindi and English meanings alongside Kannada script.

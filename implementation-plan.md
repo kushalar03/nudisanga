@@ -1,4 +1,4 @@
-# Kannada Daily implementation plan
+# NudiSanga implementation plan
 
 **Outcome.** A learner can begin, sustain, and close a short everyday conversation in Kannada. Ship first for iPhone, then certify the shared Expo app on Android. Kannada remains the target in all modes. English, Hindi, and Kannada are explanation choices. Every taught line carries Kannada script, transliteration, English meaning, and Hindi context. Kannada mode supports heritage speakers and learners who already read the script.
 
@@ -43,7 +43,7 @@ The local Expo module loads the bundled OpenVoiceOS Kannada IndicConformer INT8 
 
 Build and install with **pnpm exec expo run:ios --device** on a Mac with full Xcode and CocoaPods. The dependency install and first native build can require internet access. Expo Go and the browser preview use the choice fallback. Validate the installed build in airplane mode with multiple Kannada speakers, including recording permission denial, cancellation, short or silent replies, interruptions, and answers that reverse the intent.
 
-For an Android APK that starts without Metro, run **pnpm exec expo prebuild --platform android**, then **cd android && ./gradlew :app:assembleRelease** with a configured Android SDK and JDK. The generated project signs this test build with a debug key. The default APK is **android/app/build/outputs/apk/release/app-release.apk**. Install it using **adb install -r app-release.apk** or open the APK on the phone. Allow microphone access while using Kannada Daily. Close the app before turning on airplane mode to test a cold launch. Check that Wi-Fi is off.
+For an Android APK that starts without Metro, run **pnpm exec expo prebuild --platform android**, then **cd android && ./gradlew :app:assembleRelease** with a configured Android SDK and JDK. The generated project signs this test build with a debug key. The default APK is **android/app/build/outputs/apk/release/app-release.apk**. Install it using **adb install -r app-release.apk** or open the APK on the phone. Allow microphone access while using NudiSanga. Close the app before turning on airplane mode to test a cold launch. Check that Wi-Fi is off.
 
 | Scene | Speak after Mitra’s question | Expected feedback |
 | --- | --- | --- |
@@ -167,7 +167,7 @@ The USB account test build is for local testing. A store release with accounts r
 
 ### Draft store listing
 
-**App name** Kannada Daily
+**App name** NudiSanga
 
 **Short description** Practice everyday Kannada with English and Hindi explanations.
 

@@ -13,7 +13,7 @@ export const accountDeletionPage: RequestHandler = (_req, res) => {
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Delete your Kannada Daily account</title>
+<title>Delete your NudiSanga account</title>
 <style nonce="${nonce}">
   body { margin: 0; background: #f8f5ec; color: #193128; font: 16px/1.55 system-ui; }
   main { max-width: 32rem; margin: 4rem auto; padding: 0 1.25rem; }
@@ -25,9 +25,9 @@ export const accountDeletionPage: RequestHandler = (_req, res) => {
   form[hidden] { display: none; }
 </style>
 <main>
-  <header>Kannada Daily</header>
+  <header>NudiSanga</header>
   <h1>Delete your account</h1>
-  <p>Enter your Kannada Daily username and password to permanently delete your account, synced learning progress, bookmarks, and settings. Guest progress stored on a device is managed separately in the app.</p>
+  <p>Enter your NudiSanga username and password to permanently delete your account, synced learning progress, bookmarks, and settings. Guest progress stored on a device is managed separately in the app.</p>
   <form id="delete-form">
     <label for="username">Username</label>
     <input id="username" name="username" autocomplete="username" required minlength="3" maxlength="30">
@@ -43,7 +43,7 @@ export const accountDeletionPage: RequestHandler = (_req, res) => {
   const button = form.querySelector('button');
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (button.disabled || !window.confirm('Delete this Kannada Daily account and its synced progress?')) return;
+    if (button.disabled || !window.confirm('Delete this NudiSanga account and its synced progress?')) return;
     button.disabled = true;
     status.textContent = 'Deleting your account…';
     try {
@@ -52,7 +52,7 @@ export const accountDeletionPage: RequestHandler = (_req, res) => {
       if (response.status === 204) {
         form.reset();
         form.hidden = true;
-        status.textContent = 'Your Kannada Daily account and synced progress were deleted.';
+        status.textContent = 'Your NudiSanga account and synced progress were deleted.';
       } else {
         status.textContent = response.status === 401 ? 'The username or password is incorrect.' : response.status === 429 ? 'Too many attempts. Try again later.' : 'Could not delete the account. Try again.';
       }

@@ -78,7 +78,7 @@ function Wordmark() {
           ಕ
         </Text>
       </View>
-      <Text style={styles.brand}>Kannada Daily</Text>
+      <Text style={styles.brand}>NudiSanga</Text>
     </View>
   );
 }

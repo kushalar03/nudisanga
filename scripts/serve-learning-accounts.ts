@@ -83,7 +83,7 @@ app.use((_req, res) => res.status(404).json({ error: "not_found" }));
 
 const host = railwayEdge ? "0.0.0.0" : "127.0.0.1";
 const ready = () =>
-  console.log(`Kannada Daily account service listening on ${host}:${port}`);
+  console.log(`NudiSanga account service listening on ${host}:${port}`);
 const httpOptions = {
   headersTimeout: 8000,
   requestTimeout: 15000,

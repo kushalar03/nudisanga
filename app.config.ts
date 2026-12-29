@@ -28,7 +28,7 @@ const schemeFromBundleId = `manus${timestamp}`;
 
 const env = {
   // App branding - update these values directly (do not use env vars)
-  appName: "Kannada Daily",
+  appName: "NudiSanga",
   appSlug: "kannada",
   // Local project logo used by the app and Manus project branding.
   logoUrl: "./assets/images/icon.png",
@@ -68,7 +68,7 @@ const publicRuntime = {
 const config: ExpoConfig = {
   name: env.appName,
   slug: env.appSlug,
-  version: "1.0.10",
+  version: "1.0.11",
   extra: publicRuntime,
   orientation: "portrait",
   icon: "./assets/images/icon.png",
@@ -77,13 +77,13 @@ const config: ExpoConfig = {
   ios: {
     supportsTablet: true,
     bundleIdentifier: env.iosBundleId,
-    buildNumber: "9",
+    buildNumber: "12",
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
     },
   },
   android: {
-    versionCode: 11,
+    versionCode: 12,
     ...(offlineGuestOnly && {
       blockedPermissions: ["android.permission.INTERNET"],
     }),
