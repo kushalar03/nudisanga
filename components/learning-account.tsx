@@ -15,16 +15,28 @@ import {
   LearningAccountError,
   learningAccountsConfigured,
   offlineGuestOnly,
+  recoverLearningAccount,
 } from "@/lib/learning-account-api";
 import type { useAccountProgress } from "@/hooks/use-account-progress";
 
 type Accounts = Pick<
   ReturnType<typeof useAccountProgress>,
-  "account" | "signIn" | "signOut" | "sync" | "syncStatus" | "deleteAccount"
+  | "account"
+  | "signIn"
+  | "signOut"
+  | "sync"
+  | "syncStatus"
+  | "deleteAccount"
+  | "createRecoveryCode"
 >;
-type AccountMode = "login" | "register" | "delete";
+type AccountMode = "login" | "register" | "delete" | "recover" | "recoveryCode";
 
 const messages = {
+  invalid_recovery: tr(
+    "Check your username and recovery code.",
+    "अपना यूज़रनेम और रिकवरी कोड जाँचें।",
+    "ಬಳಕೆದಾರ ಹೆಸರು ಮತ್ತು ಮರುಪಡೆಯುವ ಕೋಡ್ ಪರಿಶೀಲಿಸಿ.",
+  ),
   invalid_credentials: tr(
     "Use 3–30 letters, numbers, dots, dashes or underscores for your username and at least 15 characters for your password.",
     "यूज़रनेम के लिए 3–30 अक्षर, अंक, बिंदु, डैश या अंडरस्कोर और पासवर्ड के लिए कम से कम 15 वर्ण इस्तेमाल करें।",
@@ -58,6 +70,15 @@ const messages = {
 };
 
 const labels = {
+  recover: tr("Reset password", "पासवर्ड बदलें", "ಪಾಸ್‌ವರ್ಡ್ ಮರುಹೊಂದಿಸಿ"),
+  recoveryCode: tr(
+    "Create a recovery code",
+    "रिकवरी कोड बनाएँ",
+    "ಮರುಪಡೆಯುವ ಕೋಡ್ ರಚಿಸಿ",
+  ),
+  code: tr("Recovery code", "रिकवरी कोड", "ಮರುಪಡೆಯುವ ಕೋಡ್"),
+  newPassword: tr("New password", "नया पासवर्ड", "ಹೊಸ ಪಾಸ್‌ವರ್ಡ್"),
+  done: tr("Done", "हो गया", "ಆಯಿತು"),
   login: tr("Sign in", "साइन इन करें", "ಸೈನ್ ಇನ್ ಮಾಡಿ"),
   register: tr("Create an account", "खाता बनाएँ", "ಖಾತೆ ತೆರೆಯಿರಿ"),
   delete: tr("Delete account", "खाता मिटाएँ", "ಖಾತೆಯನ್ನು ಅಳಿಸಿ"),
@@ -89,6 +110,8 @@ export function AccountPanel({
   const [mode, setMode] = useState<AccountMode | null>(null);
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
+  const [code, setCode] = useState("");
+  const [issuedCode, setIssuedCode] = useState("");
   const [importGuest, setImportGuest] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -114,6 +137,8 @@ export function AccountPanel({
   function open(next: AccountMode) {
     setUsername(account?.username ?? "");
     setPassword("");
+    setCode("");
+    setIssuedCode("");
     setImportGuest(false);
     setError("");
     setMode(next);
@@ -123,6 +148,8 @@ export function AccountPanel({
     if (busy) return;
     setMode(null);
     setPassword("");
+    setCode("");
+    setIssuedCode("");
     setError("");
   }
 
@@ -131,6 +158,19 @@ export function AccountPanel({
     setBusy(true);
     setError("");
     try {
+      if (mode === "recoveryCode") {
+        const issued = await accounts.createRecoveryCode(password);
+        setPassword("");
+        setIssuedCode(issued);
+        return;
+      }
+      if (mode === "recover") {
+        await recoverLearningAccount(username, code, password);
+        setCode("");
+        setPassword("");
+        setMode("login");
+        return;
+      }
       if (mode === "delete") await accounts.deleteAccount(password);
       else await accounts.signIn(mode, username, password, importGuest);
       setPassword("");
@@ -193,6 +233,15 @@ export function AccountPanel({
               onPress={() => void signOut()}
               disabled={busy}
             />
+            {syncStatus !== "expired" && (
+              <ActionButton
+                title={labels.recoveryCode[language]}
+                icon="key-outline"
+                variant="subtle"
+                onPress={() => open("recoveryCode")}
+                disabled={busy}
+              />
+            )}
             <Pressable
               accessibilityRole="button"
               onPress={() => open("delete")}
@@ -246,91 +295,156 @@ export function AccountPanel({
               <Text accessibilityRole="header" style={styles.title}>
                 {labels[mode][language]}
               </Text>
-              <Text style={styles.body}>{labels.username[language]}</Text>
-              <TextInput
-                accessibilityLabel={labels.username[language]}
-                value={username}
-                onChangeText={setUsername}
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete="username"
-                editable={!busy && mode !== "delete"}
-                maxLength={30}
-                style={styles.input}
-              />
-              <Text style={styles.body}>{labels.password[language]}</Text>
-              <TextInput
-                accessibilityLabel={labels.password[language]}
-                value={password}
-                onChangeText={setPassword}
-                secureTextEntry
-                autoCapitalize="none"
-                autoCorrect={false}
-                autoComplete={
-                  mode === "register" ? "new-password" : "current-password"
-                }
-                editable={!busy}
-                maxLength={128}
-                style={styles.input}
-              />
-              {mode === "register" && (
-                <Text style={styles.body}>
-                  {
-                    tr(
-                      "Use at least 15 characters.",
-                      "कम से कम 15 वर्ण इस्तेमाल करें।",
-                      "ಕನಿಷ್ಠ 15 ಅಕ್ಷರ ಬಳಸಿ.",
-                    )[language]
-                  }
-                </Text>
-              )}
-              {mode === "delete" && (
-                <Text style={styles.error}>
-                  {
-                    tr(
-                      "This permanently deletes your account and synced learning progress. Enter your password to confirm.",
-                      "इससे आपका खाता और सिंक की गई प्रगति हमेशा के लिए मिट जाएगी। पुष्टि करने के लिए पासवर्ड डालें।",
-                      "ಇದರಿಂದ ನಿಮ್ಮ ಖಾತೆ ಮತ್ತು ಸಿಂಕ್ ಮಾಡಿದ ಕಲಿಕೆಯ ಪ್ರಗತಿ ಶಾಶ್ವತವಾಗಿ ಅಳಿಯುತ್ತದೆ. ಖಚಿತಪಡಿಸಲು ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ.",
-                    )[language]
-                  }
-                </Text>
-              )}
-              {!account && (
-                <Pressable
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: importGuest }}
-                  onPress={() => setImportGuest(!importGuest)}
-                  disabled={busy}
-                  style={styles.checkbox}
-                >
-                  <Text style={styles.username}>{importGuest ? "☑" : "☐"}</Text>
-                  <Text style={[styles.body, { flex: 1 }]}>
+              {issuedCode ? (
+                <>
+                  <Text style={styles.body}>
                     {
                       tr(
-                        "Include guest progress from this device",
-                        "इस डिवाइस की गेस्ट प्रगति शामिल करें",
-                        "ಈ ಸಾಧನದ ಅತಿಥಿ ಪ್ರಗತಿಯನ್ನು ಸೇರಿಸಿ",
+                        "Save this one-time code somewhere private. It replaces your previous recovery code.",
+                        "यह एक बार इस्तेमाल होने वाला कोड किसी निजी जगह पर रखें। यह पुराने कोड की जगह लेता है।",
+                        "ಈ ಒಂದು ಬಾರಿಯ ಕೋಡ್ ಅನ್ನು ಖಾಸಗಿಯಾಗಿ ಉಳಿಸಿ. ಇದು ಹಿಂದಿನ ಕೋಡ್‌ಗೆ ಬದಲಿಯಾಗಿದೆ.",
                       )[language]
                     }
                   </Text>
-                </Pressable>
+                  <Text selectable style={styles.recoveryCode}>
+                    {issuedCode}
+                  </Text>
+                  <ActionButton title={labels.done[language]} onPress={close} />
+                </>
+              ) : (
+                <>
+                  <Text style={styles.body}>{labels.username[language]}</Text>
+                  <TextInput
+                    accessibilityLabel={labels.username[language]}
+                    value={username}
+                    onChangeText={setUsername}
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete="username"
+                    editable={
+                      !busy && mode !== "delete" && mode !== "recoveryCode"
+                    }
+                    maxLength={30}
+                    style={styles.input}
+                  />
+                  {mode === "recover" && (
+                    <>
+                      <Text style={styles.body}>{labels.code[language]}</Text>
+                      <TextInput
+                        accessibilityLabel={labels.code[language]}
+                        value={code}
+                        onChangeText={setCode}
+                        secureTextEntry
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        maxLength={48}
+                        editable={!busy}
+                        style={styles.input}
+                      />
+                    </>
+                  )}
+                  <Text style={styles.body}>
+                    {
+                      (mode === "recover"
+                        ? labels.newPassword
+                        : labels.password)[language]
+                    }
+                  </Text>
+                  <TextInput
+                    accessibilityLabel={
+                      (mode === "recover"
+                        ? labels.newPassword
+                        : labels.password)[language]
+                    }
+                    value={password}
+                    onChangeText={setPassword}
+                    secureTextEntry
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    autoComplete={
+                      mode === "register" || mode === "recover"
+                        ? "new-password"
+                        : "current-password"
+                    }
+                    editable={!busy}
+                    maxLength={128}
+                    style={styles.input}
+                  />
+                  {(mode === "register" || mode === "recover") && (
+                    <Text style={styles.body}>
+                      {
+                        tr(
+                          "Use at least 15 characters.",
+                          "कम से कम 15 वर्ण इस्तेमाल करें।",
+                          "ಕನಿಷ್ಠ 15 ಅಕ್ಷರ ಬಳಸಿ.",
+                        )[language]
+                      }
+                    </Text>
+                  )}
+                  {mode === "delete" && (
+                    <Text style={styles.error}>
+                      {
+                        tr(
+                          "This permanently deletes your account and synced learning progress. Enter your password to confirm.",
+                          "इससे आपका खाता और सिंक की गई प्रगति हमेशा के लिए मिट जाएगी। पुष्टि करने के लिए पासवर्ड डालें।",
+                          "ಇದರಿಂದ ನಿಮ್ಮ ಖಾತೆ ಮತ್ತು ಸಿಂಕ್ ಮಾಡಿದ ಕಲಿಕೆಯ ಪ್ರಗತಿ ಶಾಶ್ವತವಾಗಿ ಅಳಿಯುತ್ತದೆ. ಖಚಿತಪಡಿಸಲು ಪಾಸ್‌ವರ್ಡ್ ನಮೂದಿಸಿ.",
+                        )[language]
+                      }
+                    </Text>
+                  )}
+                  {!account && (mode === "login" || mode === "register") && (
+                    <Pressable
+                      accessibilityRole="checkbox"
+                      accessibilityState={{ checked: importGuest }}
+                      onPress={() => setImportGuest(!importGuest)}
+                      disabled={busy}
+                      style={styles.checkbox}
+                    >
+                      <Text style={styles.username}>
+                        {importGuest ? "☑" : "☐"}
+                      </Text>
+                      <Text style={[styles.body, { flex: 1 }]}>
+                        {
+                          tr(
+                            "Include guest progress from this device",
+                            "इस डिवाइस की गेस्ट प्रगति शामिल करें",
+                            "ಈ ಸಾಧನದ ಅತಿಥಿ ಪ್ರಗತಿಯನ್ನು ಸೇರಿಸಿ",
+                          )[language]
+                        }
+                      </Text>
+                    </Pressable>
+                  )}
+                  {error ? (
+                    <Text accessibilityLiveRegion="polite" style={styles.error}>
+                      {error}
+                    </Text>
+                  ) : null}
+                  <ActionButton
+                    title={labels[mode][language]}
+                    onPress={() => void submit()}
+                    disabled={
+                      busy ||
+                      !username.trim() ||
+                      !password ||
+                      (mode === "recover" && code.trim().length !== 48)
+                    }
+                  />
+                  {mode === "login" && (
+                    <ActionButton
+                      title={labels.recover[language]}
+                      variant="subtle"
+                      onPress={() => open("recover")}
+                      disabled={busy}
+                    />
+                  )}
+                  <ActionButton
+                    title={labels.cancel[language]}
+                    variant="subtle"
+                    onPress={close}
+                    disabled={busy}
+                  />
+                </>
               )}
-              {error ? (
-                <Text accessibilityLiveRegion="polite" style={styles.error}>
-                  {error}
-                </Text>
-              ) : null}
-              <ActionButton
-                title={labels[mode][language]}
-                onPress={() => void submit()}
-                disabled={busy || !username.trim() || !password}
-              />
-              <ActionButton
-                title={labels.cancel[language]}
-                variant="subtle"
-                onPress={close}
-                disabled={busy}
-              />
             </ScrollView>
           </SafeAreaView>
         </Modal>
@@ -371,5 +485,6 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingVertical: 12,
   },
+  recoveryCode: { color: palette.ink, fontSize: 20, fontWeight: "700" },
   error: { color: palette.coral, fontSize: 14, lineHeight: 20 },
 });

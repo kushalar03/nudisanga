@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { AppState, Platform, Text, View } from "react-native";
 import { AudioModule, setAudioModeAsync } from "expo-audio";
 import { MitraSpeech } from "@/components/mitra-speech";
+import { MitraCue } from "@/components/mitra-cue";
 import {
   ActionButton,
   Eyebrow,
@@ -12,7 +13,28 @@ import {
 import { tr, type Lang, type PhraseId } from "@/content/conversations";
 import { matchSpokenReply, type SpokenReply } from "@/content/spoken-replies";
 import { stopAudioPlayback } from "@/lib/audio-focus";
+import { playLearningHaptic } from "@/lib/learning-haptics";
 import { kannadaSpeech } from "@/modules/kannada-speech";
+
+export function SampleReply({
+  id,
+  language,
+  disabled,
+}: {
+  id: PhraseId;
+  language: Lang;
+  disabled?: boolean;
+}) {
+  return (
+    <Panel style={{ gap: 8 }}>
+      <Eyebrow>
+        {tr("Try saying", "ऐसे जवाब दें", "ಹೀಗೆ ಹೇಳಿ")[language]}
+      </Eyebrow>
+      <PhraseText id={id} language={language} />
+      <MitraSpeech id={id} language={language} disabled={disabled} />
+    </Panel>
+  );
+}
 
 const maximumRecordingMs = 8_000;
 const foregroundTimeoutMs = 2_000;
@@ -79,12 +101,16 @@ function waitForAndroidForeground(signal: AbortSignal): Promise<boolean> {
 export function SpokenReplyCard({
   reply,
   language,
+  guideName,
+  reduced,
   onAccepted,
   onChooseInstead,
   onIncorrect,
 }: {
   reply: SpokenReply;
   language: Lang;
+  guideName: string;
+  reduced: boolean;
   onAccepted: (transcript: string, answer: PhraseId) => void;
   onChooseInstead: () => void;
   onIncorrect: () => void;
@@ -117,8 +143,11 @@ export function SpokenReplyCard({
   useEffect(() => {
     const listener = AppState.addEventListener("change", (state) => {
       // Android reports its microphone permission dialog as a background activity.
-      if (state === "background" && active.current &&
-          active.current !== awaitingPermission.current) {
+      if (
+        state === "background" &&
+        active.current &&
+        active.current !== awaitingPermission.current
+      ) {
         cancel();
         setMode("ready");
       }
@@ -204,7 +233,8 @@ export function SpokenReplyCard({
         setMode("error");
       }
     } finally {
-      if (awaitingPermission.current === attempt) awaitingPermission.current = null;
+      if (awaitingPermission.current === attempt)
+        awaitingPermission.current = null;
     }
   };
 
@@ -212,6 +242,30 @@ export function SpokenReplyCard({
     mode === "starting" || mode === "listening" || mode === "checking";
   const message =
     mode in messages ? messages[mode as keyof typeof messages] : null;
+  const prompt =
+    mode === "listening"
+      ? tr(
+          "I’m listening. Say the reply aloud.",
+          "मैं सुन रहा हूँ। जवाब बोलें।",
+          "ನಾನು ಕೇಳುತ್ತಿದ್ದೇನೆ. ಉತ್ತರವನ್ನು ಜೋರಾಗಿ ಹೇಳಿ.",
+        )
+      : mode === "starting"
+        ? tr(
+            "Opening the microphone…",
+            "माइक्रोफ़ोन खुल रहा है…",
+            "ಮೈಕ್ರೋಫೋನ್ ತೆರೆಯುತ್ತಿದೆ…",
+          )
+        : mode === "checking"
+          ? tr(
+              "Checking your reply on this device…",
+              "इस डिवाइस पर जवाब जाँच रहे हैं…",
+              "ಈ ಸಾಧನದಲ್ಲಿ ನಿಮ್ಮ ಉತ್ತರವನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…",
+            )
+          : tr(
+              "Listen to the example, then say it with me.",
+              "उदाहरण सुनें, फिर मेरे साथ बोलें।",
+              "ಉದಾಹರಣೆ ಕೇಳಿ, ನಂತರ ನನ್ನ ಜೊತೆ ಹೇಳಿ.",
+            );
   return (
     <Panel style={{ gap: 11, backgroundColor: palette.surfaceDeep }}>
       <Eyebrow>
@@ -219,6 +273,13 @@ export function SpokenReplyCard({
       </Eyebrow>
       <PhraseText id={reply.question} language={language} />
       <MitraSpeech id={reply.question} language={language} disabled={busy} />
+      <SampleReply id={reply.answer} language={language} disabled={busy} />
+      <MitraCue
+        name={guideName}
+        message={(message ?? prompt)[language]}
+        mood={busy ? "listening" : message ? "retry" : "ready"}
+        reduced={reduced}
+      />
       {heard ? (
         <View style={{ gap: 3 }} accessibilityLiveRegion="polite">
           <Eyebrow>
@@ -227,43 +288,19 @@ export function SpokenReplyCard({
           <Text style={{ color: palette.ink, fontSize: 17 }}>{heard}</Text>
         </View>
       ) : null}
-      {message ? (
-        <Text
-          accessibilityLiveRegion="polite"
-          style={{ color: palette.text, lineHeight: 21 }}
-        >
-          {message[language]}
-        </Text>
-      ) : null}
       {mode === "listening" ? (
         <ActionButton
           title={tr("Finish reply", "जवाब पूरा करें", "ಉತ್ತರ ಮುಗಿಸಿ")[language]}
           icon="stop"
           variant="primary"
           onPress={() => {
-            if (active.current) void finish(active.current);
+            if (active.current) {
+              playLearningHaptic("selection");
+              void finish(active.current);
+            }
           }}
         />
-      ) : mode === "starting" || mode === "checking" ? (
-        <Text
-          accessibilityLiveRegion="polite"
-          style={{ color: palette.text, lineHeight: 22 }}
-        >
-          {
-            (mode === "starting"
-              ? tr(
-                  "Opening the microphone…",
-                  "माइक्रोफ़ोन खुल रहा है…",
-                  "ಮೈಕ್ರೋಫೋನ್ ತೆರೆಯುತ್ತಿದೆ…",
-                )
-              : tr(
-                  "Checking your reply on this device…",
-                  "इस डिवाइस पर जवाब जाँच रहे हैं…",
-                  "ಈ ಸಾಧನದಲ್ಲಿ ನಿಮ್ಮ ಉತ್ತರವನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ…",
-                ))[language]
-          }
-        </Text>
-      ) : (
+      ) : busy ? null : (
         <ActionButton
           title={
             tr(
@@ -274,7 +311,10 @@ export function SpokenReplyCard({
           }
           icon="microphone-outline"
           variant="primary"
-          onPress={() => void start()}
+          onPress={() => {
+            playLearningHaptic("selection");
+            void start();
+          }}
         />
       )}
       <ActionButton

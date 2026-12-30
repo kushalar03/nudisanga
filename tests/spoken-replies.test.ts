@@ -14,6 +14,27 @@ const checkSpokenReply = (
 ) => matchSpokenReply(reply, heard).status;
 
 describe("Kannada spoken replies", () => {
+  it("checks the quantity, drink and bill request in Order for two", () => {
+    const [order, bill] = pilotConversations["order-quantity"]!;
+    const reply = (text: string) => ({ text, confidence: 0.95 });
+
+    expect(matchSpokenReply(order.reply, reply("ಎರಡು ಕಾಫಿ ಕೊಡಿ."))).toEqual({
+      status: "accepted",
+      answer: "order-quantity-reply",
+    });
+    expect(checkSpokenReply(order.reply, reply("ನಮಗೆ ಎರಡು ಕಾಫಿ ಬೇಕು"))).toBe(
+      "accepted",
+    );
+    expect(checkSpokenReply(order.reply, reply("ಒಂದು ಕಾಫಿ ಕೊಡಿ"))).toBe(
+      "retry",
+    );
+    expect(checkSpokenReply(order.reply, reply("ಎರಡು ಚಹಾ ಕೊಡಿ"))).toBe("retry");
+    expect(checkSpokenReply(bill.reply, reply("ದಯವಿಟ್ಟು ಬಿಲ್ ಕೊಡಿ"))).toBe(
+      "accepted",
+    );
+    expect(checkSpokenReply(bill.reply, reply("ಎರಡು ಕಾಫಿ ಕೊಡಿ"))).toBe("retry");
+  });
+
   it("accepts the lesson reply and conversational spelling variants", () => {
     expect(
       checkSpokenReply(greeting, { text: "ಚೆನ್ನಾಗಿದ್ದೇನೆ.", confidence: 0.93 }),

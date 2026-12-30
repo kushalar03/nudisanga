@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { playLearningHaptic } from "@/lib/learning-haptics";
 import {
   Animated,
   AppState,
@@ -12,13 +13,14 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
-import * as Haptics from "expo-haptics";
 import { answerHints } from "@/content/coach-hints";
-import { SpokenReplyCard } from "@/components/spoken-reply";
+import { SampleReply, SpokenReplyCard } from "@/components/spoken-reply";
 import { pilotConversations } from "@/content/pilot-conversations";
 import { kannadaSpeech } from "@/modules/kannada-speech";
 import { MitraSpeech } from "@/components/mitra-speech";
+import { MitraCelebration, MitraCue } from "@/components/mitra-cue";
 import { GuideAvatar } from "@/components/guide-avatar";
+import { stopAudioPlayback } from "@/lib/audio-focus";
 import { SaveButton } from "@/components/other-pages";
 import {
   ActionButton,
@@ -66,6 +68,19 @@ export function ConversationLesson({
   const [acceptedAnswer, setAcceptedAnswer] = useState<PhraseId | null>(null);
   const [feedback, setFeedback] = useState<"correct" | "retry" | null>(null);
   const [complete, setComplete] = useState(false);
+  const earlierSteps = useRef(
+    new Map<
+      number,
+      {
+        hintOpen: boolean;
+        useChoices: boolean;
+        transcript: string;
+        choice: PhraseId | null;
+        acceptedAnswer: PhraseId | null;
+        feedback: "correct" | "retry" | null;
+      }
+    >(),
+  );
   const elapsed = useRef(0);
   const activeSince = useRef<number | null>(null);
   const credited = useRef(false);
@@ -123,6 +138,16 @@ export function ConversationLesson({
       if (followUp) practiced.current.add(followUp);
     }
     if (!isReply || (feedback === "correct" && step < totalSteps - 1)) {
+      playLearningHaptic("selection");
+      earlierSteps.current.set(step, {
+        hintOpen,
+        useChoices,
+        transcript,
+        choice,
+        acceptedAnswer,
+        feedback,
+      });
+      stopAudioPlayback();
       setHintOpen(false);
       setTranscript("");
       setChoice(null);
@@ -134,6 +159,7 @@ export function ConversationLesson({
     if (feedback === "correct") {
       if (credited.current) return;
       credited.current = true;
+      playLearningHaptic("success");
       setComplete(true);
       const current =
         activeSince.current === null ? 0 : Date.now() - activeSince.current;
@@ -149,48 +175,63 @@ export function ConversationLesson({
     setFeedback(correct ? "correct" : "retry");
     if (correct) setAcceptedAnswer(choice);
     else onMistake(answer);
-    if (Platform.OS !== "web") {
-      void Haptics.notificationAsync(
-        correct
-          ? Haptics.NotificationFeedbackType.Success
-          : Haptics.NotificationFeedbackType.Warning,
-      ).catch(() => {});
+    playLearningHaptic(correct ? "success" : "retry");
+  };
+
+  const goBack = () => {
+    playLearningHaptic("selection");
+    const previous = complete ? undefined : earlierSteps.current.get(step - 1);
+    if (!previous) {
+      onClose();
+      return;
     }
+    stopAudioPlayback();
+    setHintOpen(previous.hintOpen);
+    setUseChoices(previous.useChoices);
+    setTranscript(previous.transcript);
+    setChoice(previous.choice);
+    setAcceptedAnswer(previous.acceptedAnswer);
+    setFeedback(previous.feedback);
+    setStep(step - 1);
   };
 
   const title = complete
     ? lesson.title
-    : isReply
-      ? showSpeech
-        ? tr("Reply to Mitra", "मित्र को जवाब दें", "ಮಿತ್ರನಿಗೆ ಉತ್ತರಿಸಿ")
-        : tr(
-            "Choose the Kannada reply",
-            "कन्नड़ जवाब चुनें",
-            "ಕನ್ನಡ ಉತ್ತರ ಆಯ್ಕೆಮಾಡಿ",
-          )
-      : step === 0
-        ? tr("Say the first line", "पहली पंक्ति बोलें", "ಮೊದಲ ಸಾಲು ಹೇಳಿ")
-        : tr("Keep it going", "बात आगे बढ़ाएँ", "ಮಾತು ಮುಂದುವರಿಸಿ");
+    : feedback === "correct"
+      ? tr("Your reply", "आपका जवाब", "ನಿಮ್ಮ ಉತ್ತರ")
+      : isReply
+        ? showSpeech
+          ? tr("Reply to Mitra", "मित्र को जवाब दें", "ಮಿತ್ರನಿಗೆ ಉತ್ತರಿಸಿ")
+          : tr(
+              "Choose the Kannada reply",
+              "कन्नड़ जवाब चुनें",
+              "ಕನ್ನಡ ಉತ್ತರ ಆಯ್ಕೆಮಾಡಿ",
+            )
+        : step === 0
+          ? tr("Say the first line", "पहली पंक्ति बोलें", "ಮೊದಲ ಸಾಲು ಹೇಳಿ")
+          : tr("Keep it going", "बात आगे बढ़ाएँ", "ಮಾತು ಮುಂದುವರಿಸಿ");
 
   return (
     <Modal
       visible
       animationType={reduced ? "none" : "slide"}
-      onRequestClose={onClose}
+      onRequestClose={goBack}
     >
       <SafeAreaView style={{ flex: 1, backgroundColor: palette.paper }}>
         <View style={styles.shell}>
           <View style={styles.top}>
-            <Pressable
-              style={styles.close}
-              accessibilityRole="button"
-              accessibilityLabel={
-                tr("Close lesson", "पाठ बंद करें", "ಪಾಠ ಮುಚ್ಚಿ")[language]
-              }
-              onPress={onClose}
-            >
-              <Icon name="close" size={23} color={palette.ink} />
-            </Pressable>
+            {step > 0 && !complete && (
+              <Pressable
+                style={styles.close}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  tr("Previous step", "पिछला चरण", "ಹಿಂದಿನ ಹಂತ")[language]
+                }
+                onPress={goBack}
+              >
+                <Icon name="arrow-left" size={23} color={palette.accent} />
+              </Pressable>
+            )}
             <View style={{ flex: 1 }}>
               <ProgressBar
                 value={complete ? 100 : (step * 100) / totalSteps}
@@ -200,6 +241,19 @@ export function ConversationLesson({
             <Text style={{ color: palette.muted }}>
               {complete ? "✓" : step + 1 + " / " + totalSteps}
             </Text>
+            <Pressable
+              style={styles.close}
+              accessibilityRole="button"
+              accessibilityLabel={
+                tr("Close lesson", "पाठ बंद करें", "ಪಾಠ ಮುಚ್ಚಿ")[language]
+              }
+              onPress={() => {
+                playLearningHaptic("selection");
+                onClose();
+              }}
+            >
+              <Icon name="close" size={23} color={palette.ink} />
+            </Pressable>
           </View>
           <ScrollView
             key={complete ? "done" : step}
@@ -241,18 +295,7 @@ export function ConversationLesson({
               />
               {complete ? (
                 <>
-                  <Panel
-                    style={{
-                      alignItems: "center",
-                      backgroundColor: palette.surfaceDeep,
-                    }}
-                  >
-                    <GuideAvatar
-                      size={190}
-                      reducedMotion={reduced}
-                      celebrating
-                    />
-                  </Panel>
+                  <MitraCelebration reduced={reduced} />
                   <Panel>
                     <PhraseText id={id} language={language} />
                     <MitraSpeech id={id} language={language} />
@@ -260,6 +303,26 @@ export function ConversationLesson({
                 </>
               ) : !isReply || feedback === "correct" ? (
                 <>
+                  {(feedback === "correct" || step === 0) && (
+                    <MitraCue
+                      name={guideName}
+                      reduced={reduced}
+                      mood={feedback === "correct" ? "success" : "ready"}
+                      message={
+                        (feedback === "correct"
+                          ? tr(
+                              "That’s the reply.",
+                              "यही सही जवाब है।",
+                              "ಇದೇ ಸರಿಯಾದ ಉತ್ತರ.",
+                            )
+                          : tr(
+                              "Listen first. Then say the line with me.",
+                              "पहले सुनें। फिर मेरे साथ बोलें।",
+                              "ಮೊದಲು ಕೇಳಿ. ನಂತರ ನನ್ನ ಜೊತೆ ಹೇಳಿ.",
+                            ))[language]
+                      }
+                    />
+                  )}
                   <Panel
                     style={{
                       backgroundColor: palette.surfaceDeep,
@@ -295,6 +358,9 @@ export function ConversationLesson({
                       )}
                     </Panel>
                   )}
+                  {!rounds && step === 1 && !lesson.recap && (
+                    <SampleReply id={answer} language={language} />
+                  )}
                   {transcript && (
                     <Panel style={{ gap: 6 }}>
                       <Eyebrow>
@@ -315,17 +381,6 @@ export function ConversationLesson({
                       <PhraseText id={followUp} language={language} />
                       <MitraSpeech id={followUp} language={language} />
                     </Panel>
-                  )}
-                  {feedback === "correct" && (
-                    <Text accessibilityLiveRegion="polite" style={styles.body}>
-                      {
-                        tr(
-                          "That’s the reply.",
-                          "यही सही जवाब है।",
-                          "ಇದೇ ಸರಿಯಾದ ಉತ್ತರ.",
-                        )[language]
-                      }
-                    </Text>
                   )}
                 </>
               ) : showSpeech && spokenReply ? (
@@ -348,16 +403,22 @@ export function ConversationLesson({
                   <SpokenReplyCard
                     reply={spokenReply}
                     language={language}
+                    guideName={guideName}
+                    reduced={reduced}
                     onAccepted={(heard, matchedAnswer) => {
                       setTranscript(heard);
                       setAcceptedAnswer(matchedAnswer);
                       setFeedback("correct");
-                      void Haptics.notificationAsync(
-                        Haptics.NotificationFeedbackType.Success,
-                      ).catch(() => {});
+                      playLearningHaptic("success");
                     }}
-                    onChooseInstead={() => setUseChoices(true)}
-                    onIncorrect={() => onMistake(answer)}
+                    onChooseInstead={() => {
+                      playLearningHaptic("selection");
+                      setUseChoices(true);
+                    }}
+                    onIncorrect={() => {
+                      playLearningHaptic("retry");
+                      onMistake(answer);
+                    }}
                   />
                 </>
               ) : (
@@ -377,6 +438,9 @@ export function ConversationLesson({
                       />
                     </Panel>
                   )}
+                  {spokenReply && (
+                    <SampleReply id={spokenReply.answer} language={language} />
+                  )}
                   {voiceAvailable && (
                     <ActionButton
                       title={
@@ -387,6 +451,7 @@ export function ConversationLesson({
                         )[language]
                       }
                       onPress={() => {
+                        playLearningHaptic("selection");
                         setChoice(null);
                         setFeedback(null);
                         setUseChoices(false);
@@ -417,7 +482,10 @@ export function ConversationLesson({
                   <Pressable
                     accessibilityRole="button"
                     accessibilityState={{ expanded: hintOpen }}
-                    onPress={() => setHintOpen((open) => !open)}
+                    onPress={() => {
+                      playLearningHaptic("selection");
+                      setHintOpen((open) => !open);
+                    }}
                     style={({ pressed }) => [
                       styles.coachHint,
                       pressed && { opacity: 0.75 },
@@ -455,6 +523,9 @@ export function ConversationLesson({
                       {language !== "hi" && (
                         <Text style={styles.body}>{hint.hi}</Text>
                       )}
+                      {!spokenReply && (
+                        <SampleReply id={answer} language={language} />
+                      )}
                     </Panel>
                   )}
                   {choices.map((option) => (
@@ -463,6 +534,7 @@ export function ConversationLesson({
                       accessibilityRole="button"
                       accessibilityState={{ selected: choice === option }}
                       onPress={() => {
+                        if (choice !== option) playLearningHaptic("selection");
                         setChoice(option);
                         setFeedback(null);
                       }}
@@ -479,15 +551,18 @@ export function ConversationLesson({
                     </Pressable>
                   ))}
                   {feedback === "retry" && (
-                    <Text accessibilityLiveRegion="polite" style={styles.body}>
-                      {
+                    <MitraCue
+                      name={guideName}
+                      reduced={reduced}
+                      mood="retry"
+                      message={
                         tr(
-                          "Try another line. This one is in your review queue.",
-                          "दूसरा जवाब चुनें। यह वाक्य दोहराने के लिए जोड़ दिया गया है।",
-                          "ಇನ್ನೊಂದು ಉತ್ತರ ಪ್ರಯತ್ನಿಸಿ. ಈ ವಾಕ್ಯವನ್ನು ಪುನರಭ್ಯಾಸಕ್ಕೆ ಸೇರಿಸಲಾಗಿದೆ.",
+                          "Try another line. I’ve saved this one for review.",
+                          "दूसरा जवाब चुनें। यह वाक्य दोहराने के लिए सहेजा गया है।",
+                          "ಇನ್ನೊಂದು ಉತ್ತರ ಪ್ರಯತ್ನಿಸಿ. ಈ ವಾಕ್ಯವನ್ನು ಪುನರಭ್ಯಾಸಕ್ಕೆ ಉಳಿಸಿದ್ದೇನೆ.",
                         )[language]
                       }
-                    </Text>
+                    />
                   )}
                 </>
               )}

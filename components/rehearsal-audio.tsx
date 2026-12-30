@@ -8,7 +8,13 @@ import {
   useAudioPlayerStatus,
   useAudioRecorder,
 } from "expo-audio";
+import {
+  deleteRehearsalRecording,
+  newRehearsalRecording,
+} from "@/lib/rehearsal-recordings";
 import { MitraSpeech } from "@/components/mitra-speech";
+import { MitraCue } from "@/components/mitra-cue";
+import { playLearningHaptic } from "@/lib/learning-haptics";
 import {
   claimAudioPlayback,
   releaseAudioPlayback,
@@ -25,9 +31,13 @@ import {
 export function RehearsalAudio({
   language,
   id,
+  guideName,
+  reduced,
 }: {
   language: Lang;
   id: PhraseId;
+  guideName: string;
+  reduced: boolean;
 }) {
   if (Platform.OS === "web") {
     return (
@@ -45,10 +55,27 @@ export function RehearsalAudio({
       </View>
     );
   }
-  return <NativeRecorder language={language} id={id} />;
+  return (
+    <NativeRecorder
+      language={language}
+      id={id}
+      guideName={guideName}
+      reduced={reduced}
+    />
+  );
 }
 
-function NativeRecorder({ language, id }: { language: Lang; id: PhraseId }) {
+function NativeRecorder({
+  language,
+  id,
+  guideName,
+  reduced,
+}: {
+  language: Lang;
+  id: PhraseId;
+  guideName: string;
+  reduced: boolean;
+}) {
   const mounted = useRef(true);
   const busy = useRef(false);
   const player = useAudioPlayer(null);
@@ -58,34 +85,47 @@ function NativeRecorder({ language, id }: { language: Lang; id: PhraseId }) {
   const stopClip = useCallback(() => {
     if (mounted.current) player.pause();
   }, [player]);
+  const ownedFile = useRef<string | null>(null);
   const [clip, setClip] = useState<string | null>(null);
   const [message, setMessage] = useState<Localized | null>(null);
   const recorder = useAudioRecorder(RecordingPresets.HIGH_QUALITY, (status) => {
     if (!mounted.current || !status.isFinished) return;
     setRecording(false);
-    if (status.url) {
-      setClip(status.url);
-      player.replace(status.url);
+    const file = ownedFile.current;
+    if (file && status.url?.endsWith("/" + file.split("/").pop())) {
+      setClip(file);
+      player.replace(file);
     }
   });
+
+  const discard = useCallback(() => {
+    const file = ownedFile.current;
+    ownedFile.current = null;
+    void deleteRehearsalRecording(file);
+  }, []);
 
   useEffect(() => {
     mounted.current = true;
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "active") return;
+      if (state !== "background" || !ownedFile.current) return;
       stopClip();
       releaseAudioPlayback(stopClip);
+      discard();
+      setClip(null);
+      setRecording(false);
       if (recorder.isRecording) void recorder.stop().catch(() => {});
     });
     return () => {
       mounted.current = false;
       releaseAudioPlayback(stopClip);
       subscription.remove();
+      discard();
     };
-  }, [recorder, stopClip]);
+  }, [discard, recorder, stopClip]);
 
   const toggleRecording = async () => {
     if (busy.current) return;
+    playLearningHaptic("selection");
     busy.current = true;
     setMessage(null);
     try {
@@ -115,13 +155,34 @@ function NativeRecorder({ language, id }: { language: Lang; id: PhraseId }) {
         playsInSilentMode: true,
       });
       if (!mounted.current) return;
-      await recorder.prepareToRecordAsync();
-      if (!mounted.current || AppState.currentState !== "active") return;
+      if (AppState.currentState !== "active") return;
+      discard();
       setClip(null);
+      const { name, uri: file } = newRehearsalRecording(
+        RecordingPresets.HIGH_QUALITY.extension,
+      );
+      if (!file) throw new Error("Audio cache is unavailable");
+      ownedFile.current = file;
+      try {
+        await recorder.prepareToRecordAsync({
+          ...RecordingPresets.HIGH_QUALITY,
+          fileName: name,
+          directory: "cache",
+        });
+        if (!mounted.current || ownedFile.current !== file) {
+          void deleteRehearsalRecording(file);
+          return;
+        }
+      } catch (error) {
+        if (ownedFile.current === file) discard();
+        void deleteRehearsalRecording(file);
+        throw error;
+      }
       recorder.record({ forDuration: 15 });
       setRecording(true);
     } catch {
       if (mounted.current) {
+        discard();
         setRecording(false);
         setMessage(
           tr(
@@ -139,6 +200,7 @@ function NativeRecorder({ language, id }: { language: Lang; id: PhraseId }) {
 
   const playClip = async () => {
     if (busy.current || recorder.isRecording) return;
+    playLearningHaptic("selection");
     if (playback.playing) {
       stopClip();
       releaseAudioPlayback(stopClip);
@@ -173,6 +235,34 @@ function NativeRecorder({ language, id }: { language: Lang; id: PhraseId }) {
         language={language}
         disabled={preparing || recording}
       />
+      {(recording || playback.playing || clip) && (
+        <MitraCue
+          name={guideName}
+          reduced={reduced}
+          mood={
+            recording ? "listening" : playback.playing ? "speaking" : "ready"
+          }
+          message={
+            (recording
+              ? tr(
+                  "I’m listening. Take your time.",
+                  "मैं सुन रहा हूँ। आराम से बोलें।",
+                  "ನಾನು ಕೇಳುತ್ತಿದ್ದೇನೆ. ನಿಧಾನವಾಗಿ ಹೇಳಿ.",
+                )
+              : playback.playing
+                ? tr(
+                    "Listen back to your line.",
+                    "अपना वाक्य फिर सुनें।",
+                    "ನಿಮ್ಮ ಮಾತನ್ನು ಮತ್ತೆ ಕೇಳಿ.",
+                  )
+                : tr(
+                    "Your recording is ready to play.",
+                    "आपकी रिकॉर्डिंग सुनने के लिए तैयार है।",
+                    "ನಿಮ್ಮ ಧ್ವನಿಮುದ್ರಣ ಕೇಳಲು ಸಿದ್ಧವಾಗಿದೆ.",
+                  ))[language]
+          }
+        />
+      )}
       <ActionButton
         title={
           (recording

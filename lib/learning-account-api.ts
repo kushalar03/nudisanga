@@ -125,3 +125,19 @@ export const deleteLearningAccount = (
     { username: session.account.username, password },
     session,
   );
+
+export const createLearningRecoveryCode = (
+  session: LearningSession,
+  password: string,
+) =>
+  request<{ code: string }>(
+    "recovery-code",
+    { username: session.account.username, password },
+    session,
+  );
+
+export const recoverLearningAccount = (
+  username: string,
+  code: string,
+  password: string,
+) => request<void>("recover", { username, code, password });

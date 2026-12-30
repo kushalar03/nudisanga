@@ -314,7 +314,7 @@ export const lessons: readonly Lesson[] = curriculum.flatMap((unit) => {
       level: unit.id,
       title: fromTranslation(session.title),
       goal,
-      note: goal,
+      note: "note" in session ? fromTranslation(session.note) : goal,
       icon: unit.icon,
       accent: unit.accent,
       partnerTurn: 1,

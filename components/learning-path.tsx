@@ -5,6 +5,7 @@ import {
   useState,
   type ComponentRef,
 } from "react";
+import { playLearningHaptic } from "@/lib/learning-haptics";
 import {
   Animated,
   Platform,
@@ -17,6 +18,7 @@ import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import Svg, { Path } from "react-native-svg";
 
 import { GuideAvatar } from "@/components/guide-avatar";
+import { GlassFinish } from "@/components/glass-finish";
 import { ActionButton, ProgressBar } from "@/components/orbit-ui";
 import { landingColors as colors } from "@/constants/landing-colors";
 import {
@@ -493,7 +495,10 @@ function TrailStop({
       onLayout={({ nativeEvent: { layout } }) =>
         onLayout(layout.y + layout.height / 2)
       }
-      onPress={onPress}
+      onPress={() => {
+        playLearningHaptic("selection");
+        onPress();
+      }}
       onPressIn={() => pressTo(1)}
       onPressOut={() => pressTo(0)}
       style={styles.stop}
@@ -502,7 +507,18 @@ function TrailStop({
         pointerEvents="none"
         style={[styles.tokenPosition, { left: offset }]}
       >
-        {stage === "next" && <View style={styles.tokenRing} />}
+        {stage === "next" && (
+          <>
+            <View style={styles.tokenRing} />
+            <View style={styles.trailGuide}>
+              <GuideAvatar
+                size={48}
+                reducedMotion={reduced}
+                celebrating={animateUnlock}
+              />
+            </View>
+          </>
+        )}
         {animateUnlock && !reduced && (
           <Animated.View
             style={[
@@ -550,17 +566,32 @@ function TrailStop({
               { backgroundColor: style.face, borderColor: style.border },
               !reduced && {
                 transform: [
+                  { perspective: 400 },
                   {
                     translateY: press.interpolate({
                       inputRange: [0, 1],
                       outputRange: [0, 6],
                     }),
                   },
+                  {
+                    rotateX: press.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: ["0deg", "-11deg"],
+                    }),
+                  },
                 ],
               },
             ]}
           >
-            <View style={styles.shine} />
+            {stage === "next" && !session.recap ? (
+              <GlassFinish
+                tone="violet"
+                radius={tokenSize}
+                reflection={reduced ? undefined : press}
+              />
+            ) : (
+              <View style={styles.shine} />
+            )}
             <Icon name={icon} size={locked ? 21 : 26} color={style.ink} />
           </Animated.View>
         </Animated.View>
@@ -593,6 +624,25 @@ function TrailStop({
 }
 
 const styles = StyleSheet.create({
+  trailGuide: {
+    position: "absolute",
+    alignItems: "center",
+    justifyContent: "center",
+    top: -34,
+    left: 30,
+    height: 42,
+    width: 42,
+    zIndex: 4,
+    borderRadius: 15,
+    borderColor: "#FFFFFF",
+    borderWidth: 2,
+    backgroundColor: "#F6ECFF",
+    shadowColor: "#4A2B83",
+    shadowOpacity: 0.19,
+    shadowOffset: { width: 0, height: 3 },
+    shadowRadius: 7,
+    elevation: 4,
+  },
   screen: { gap: 17 },
   hero: {
     backgroundColor: "#F0E9FF",

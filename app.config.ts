@@ -68,7 +68,7 @@ const publicRuntime = {
 const config: ExpoConfig = {
   name: env.appName,
   slug: env.appSlug,
-  version: "1.0.11",
+  version: "1.0.16",
   extra: publicRuntime,
   orientation: "portrait",
   icon: "./assets/images/icon.png",
@@ -83,7 +83,7 @@ const config: ExpoConfig = {
     },
   },
   android: {
-    versionCode: 12,
+    versionCode: 17,
     ...(offlineGuestOnly && {
       blockedPermissions: ["android.permission.INTERNET"],
     }),

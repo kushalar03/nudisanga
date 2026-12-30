@@ -5,6 +5,8 @@ import {
   useState,
   type ComponentRef,
 } from "react";
+import { clearOldRehearsalRecordings } from "@/lib/rehearsal-recordings";
+import { playLearningHaptic } from "@/lib/learning-haptics";
 import {
   AccessibilityInfo,
   Animated,
@@ -24,13 +26,16 @@ import { useAccountProgress } from "@/hooks/use-account-progress";
 import { CoachSheet } from "@/components/coach-sheet";
 import { ConversationLesson } from "@/components/conversation-lesson";
 import { PathPage } from "@/components/learning-path";
-import { ActionButton, type TabKey } from "@/components/orbit-ui";
+import { ActionButton, type Lang, type TabKey } from "@/components/orbit-ui";
 import {
   PhrasebookPage,
   PracticePage,
   ProfilePage,
 } from "@/components/other-pages";
 import { LearnPage, MitraStage } from "@/components/today-page";
+import { GuideAvatar } from "@/components/guide-avatar";
+import { MitraCue } from "@/components/mitra-cue";
+import { GlassFinish } from "@/components/glass-finish";
 import { landingColors } from "@/constants/landing-colors";
 import {
   languageNames,
@@ -69,6 +74,163 @@ const tabs = [
   },
   { key: "you", icon: "account-outline", label: tr("You", "आप", "ನೀವು") },
 ] as const;
+
+const guidance = {
+  practice: tr(
+    "Pick a scene and rehearse a line with me.",
+    "एक स्थिति चुनें और मेरे साथ बोलकर देखें।",
+    "ಒಂದು ಸನ್ನಿವೇಶ ಆರಿಸಿ, ನನ್ನ ಜೊತೆ ಮಾತನಾಡಿ.",
+  ),
+  phrases: tr(
+    "Tap a speaker to hear a phrase, then say it aloud.",
+    "वाक्य सुनने के लिए स्पीकर दबाएँ, फिर उसे बोलें।",
+    "ಕೇಳಲು ಸ್ಪೀಕರ್ ಒತ್ತಿ, ನಂತರ ಮಾತನ್ನು ಹೇಳಿ.",
+  ),
+  you: tr(
+    "Set a goal and choose how you’d like to learn.",
+    "लक्ष्य तय करें और सीखने का तरीका चुनें।",
+    "ಗುರಿ ನಿಗದಿಪಡಿಸಿ, ಕಲಿಯುವ ವಿಧಾನ ಆರಿಸಿ.",
+  ),
+};
+
+function JourneyDock({
+  active,
+  language,
+  reduced,
+  onSelect,
+}: {
+  active: TabKey;
+  language: Lang;
+  reduced: boolean;
+  onSelect: (tab: TabKey) => void;
+}) {
+  const [width, setWidth] = useState(0);
+  const [position] = useState(() => new Animated.Value(0));
+  const [hop] = useState(() => new Animated.Value(0));
+  const index = tabs.findIndex((item) => item.key === active);
+  const cell = width / tabs.length;
+
+  useEffect(() => {
+    if (reduced || !cell) {
+      position.setValue(index * cell);
+      hop.setValue(0);
+      return;
+    }
+    hop.setValue(0);
+    const motion = Animated.parallel([
+      Animated.spring(position, {
+        toValue: index * cell,
+        damping: 25,
+        stiffness: 214,
+        useNativeDriver: native,
+      }),
+      Animated.sequence([
+        Animated.timing(hop, {
+          toValue: 1,
+          duration: 145,
+          useNativeDriver: native,
+        }),
+        Animated.spring(hop, {
+          toValue: 0,
+          damping: 10,
+          stiffness: 180,
+          useNativeDriver: native,
+        }),
+      ]),
+    ]);
+    motion.start();
+    return () => motion.stop();
+  }, [cell, hop, index, position, reduced]);
+
+  return (
+    <View style={styles.dock}>
+      <View
+        accessibilityRole="tablist"
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        style={styles.tabBar}
+      >
+        <GlassFinish tone="frost" radius={27} />
+        {cell > 0 && (
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              styles.dockIndicator,
+              { width: cell, transform: [{ translateX: position }] },
+            ]}
+          >
+            <Animated.View
+              style={[
+                styles.selectedIcon,
+                {
+                  transform: [
+                    {
+                      scaleX: hop.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [1, 1.22],
+                      }),
+                    },
+                    {
+                      scaleY: hop.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [1, 0.86],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <GlassFinish tone="frost" radius={14} />
+            </Animated.View>
+            <Animated.View
+              style={[
+                styles.dockBird,
+                {
+                  transform: [
+                    {
+                      translateY: hop.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, -15],
+                      }),
+                    },
+                  ],
+                },
+              ]}
+            >
+              <GuideAvatar size={30} />
+            </Animated.View>
+          </Animated.View>
+        )}
+        {tabs.map((item) => {
+          const selected = item.key === active;
+          return (
+            <Pressable
+              key={item.key}
+              accessibilityRole="tab"
+              accessibilityLabel={item.label[language]}
+              accessibilityState={{ selected }}
+              onPress={() => onSelect(item.key)}
+              style={({ pressed }) => [
+                styles.tab,
+                pressed && styles.controlPressed,
+              ]}
+            >
+              <View style={styles.tabIcon}>
+                <Icon
+                  name={item.icon}
+                  color={selected ? landingColors.violet : landingColors.muted}
+                  size={21}
+                />
+              </View>
+              <Text style={[styles.tabLabel, selected && styles.selectedLabel]}>
+                {item.label[language]}
+              </Text>
+            </Pressable>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
 
 function Wordmark() {
   return (
@@ -215,6 +377,7 @@ export default function HomeScreen() {
   const [lesson, setLesson] = useState<Lesson | null>(null);
   const [scrollY] = useState(() => new Animated.Value(0));
   const [page] = useState(() => new Animated.Value(1));
+  const transitionDirection = useRef(1);
   const scrollView = useRef<ComponentRef<typeof ScrollView>>(null);
   const revealUnlock = useCallback(
     (offset: number) => {
@@ -228,8 +391,14 @@ export default function HomeScreen() {
   const { language } = progress;
   const next = recommendedLesson(progress);
   const chapter = lessons.find((item) => item.id === featured) ?? next;
+  const coachLesson =
+    tab === "practice" ? (practiceLesson ?? chapter) : chapter;
   const chapterPlayable =
     chapter.id === next.id || progress.completed.includes(chapter.id);
+
+  useEffect(() => {
+    void clearOldRehearsalRecordings();
+  }, []);
 
   useEffect(() => {
     if (Platform.OS === "web") {
@@ -277,19 +446,27 @@ export default function HomeScreen() {
 
   function selectTab(nextTab: TabKey) {
     if (tab === nextTab) return;
+    transitionDirection.current =
+      tabs.findIndex(({ key }) => key === nextTab) >
+      tabs.findIndex(({ key }) => key === tab)
+        ? 1
+        : -1;
+    playLearningHaptic("selection");
     scrollY.setValue(0);
     setTab(nextTab);
   }
 
   const onChange = (patch: Partial<LearningProgress>) =>
     setProgress((current) => ({ ...current, ...patch }));
-  const toggleSaved = (id: PhraseId) =>
+  const toggleSaved = (id: PhraseId) => {
+    playLearningHaptic("selection");
     setProgress((current) => ({
       ...current,
       saved: current.saved.includes(id)
         ? current.saved.filter((phrase) => phrase !== id)
         : [...current.saved, id],
     }));
+  };
 
   const finish = (minutes: number, practiced: readonly PhraseId[]) => {
     if (!lesson) return;
@@ -389,8 +566,19 @@ export default function HomeScreen() {
             <Animated.View
               style={
                 !reduced && {
+                  opacity: page.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [0.65, 1],
+                    extrapolate: "clamp",
+                  }),
                   transform: [
                     { perspective: 820 },
+                    {
+                      translateX: page.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [18 * transitionDirection.current, 0],
+                      }),
+                    },
                     {
                       translateY: page.interpolate({
                         inputRange: [0, 1],
@@ -407,6 +595,19 @@ export default function HomeScreen() {
                 }
               }
             >
+              {tab !== "learn" && tab !== "path" && (
+                <View style={styles.guideSpacing}>
+                  <MitraCue
+                    name={progress.guideName.trim() || "Mitra"}
+                    message={guidance[tab][language]}
+                    reduced={reduced}
+                    onPress={() => {
+                      playLearningHaptic("selection");
+                      setCoachOpen(true);
+                    }}
+                  />
+                </View>
+              )}
               {tab === "learn" && (
                 <LearnPage
                   progress={progress}
@@ -414,17 +615,21 @@ export default function HomeScreen() {
                   playable={chapterPlayable}
                   scrollY={scrollY}
                   reduced={reduced}
-                  onMove={(offset) =>
+                  onMove={(offset) => {
+                    playLearningHaptic("selection");
                     setFeatured(
                       lessons[
                         (lessons.indexOf(chapter) + offset + lessons.length) %
                           lessons.length
                       ].id,
-                    )
-                  }
+                    );
+                  }}
                   onCoach={() => setCoachOpen(true)}
                   onStartLesson={() => {
-                    if (chapterPlayable) setLesson(chapter);
+                    if (chapterPlayable) {
+                      playLearningHaptic("selection");
+                      setLesson(chapter);
+                    }
                   }}
                   onOpenPath={() => selectTab("path")}
                 />
@@ -436,7 +641,10 @@ export default function HomeScreen() {
                   scrollY={scrollY}
                   lessonOpen={lesson !== null}
                   onRevealUnlock={revealUnlock}
-                  onStartLesson={setLesson}
+                  onStartLesson={(item) => {
+                    playLearningHaptic("selection");
+                    setLesson(item);
+                  }}
                 />
               )}
               {tab === "practice" && (
@@ -471,50 +679,25 @@ export default function HomeScreen() {
               )}
             </Animated.View>
           </Animated.ScrollView>
-          <View accessibilityRole="tablist" style={styles.tabBar}>
-            {tabs.map((item) => {
-              const selected = item.key === tab;
-              return (
-                <Pressable
-                  key={item.key}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected }}
-                  onPress={() => selectTab(item.key)}
-                  style={styles.tab}
-                >
-                  <View
-                    style={[styles.tabIcon, selected && styles.selectedIcon]}
-                  >
-                    <Icon
-                      name={item.icon}
-                      color={
-                        selected ? landingColors.violet : landingColors.muted
-                      }
-                      size={21}
-                    />
-                  </View>
-                  <Text
-                    style={[styles.tabLabel, selected && styles.selectedLabel]}
-                  >
-                    {item.label[language]}
-                  </Text>
-                </Pressable>
-              );
-            })}
-          </View>
+          <JourneyDock
+            active={tab}
+            language={language}
+            reduced={reduced}
+            onSelect={selectTab}
+          />
         </View>
       )}
       {coachOpen && (
         <CoachSheet
           name={progress.guideName.trim() || "Mitra"}
-          lesson={chapter}
+          lesson={coachLesson}
           language={language}
           reduced={reduced}
           review={progress.review}
           onClose={() => setCoachOpen(false)}
           onPractice={() => {
             setCoachOpen(false);
-            setPracticeLesson(chapter);
+            setPracticeLesson(coachLesson);
             selectTab("practice");
           }}
         />
@@ -593,29 +776,62 @@ const styles = StyleSheet.create({
   headerLanguage: { color: landingColors.violet, fontWeight: "700" },
   content: { paddingHorizontal: 18, paddingTop: 12, paddingBottom: 24 },
   warning: { color: "#803824", paddingHorizontal: 18, paddingBottom: 6 },
+  guideSpacing: { marginBottom: 17 },
+  dock: { paddingTop: 12, paddingHorizontal: 13, paddingBottom: 5 },
   tabBar: {
     backgroundColor: landingColors.white,
-    borderTopWidth: 1,
-    borderColor: landingColors.line,
+    borderWidth: 1,
+    borderColor: "#E6DAF5",
+    borderRadius: 27,
     flexDirection: "row",
-    paddingVertical: 5,
-    paddingHorizontal: 4,
+    minHeight: 68,
+    paddingTop: 7,
+    paddingBottom: 3,
+    shadowColor: "#452678",
+    shadowOffset: { width: 0, height: 5 },
+    shadowOpacity: 0.12,
+    shadowRadius: 13,
+    elevation: 6,
   },
   tab: {
     flex: 1,
     minHeight: 55,
     alignItems: "center",
     justifyContent: "center",
-    gap: 2,
+    gap: 3,
   },
   tabIcon: {
     width: 46,
     height: 31,
-    borderRadius: 13,
     justifyContent: "center",
     alignItems: "center",
   },
-  selectedIcon: { backgroundColor: "#EDE5FC" },
+  dockIndicator: {
+    position: "absolute",
+    top: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: "center",
+  },
+  selectedIcon: {
+    backgroundColor: "#D8C4FD",
+    marginTop: 13,
+    height: 34,
+    width: 48,
+    borderRadius: 14,
+  },
+  dockBird: {
+    position: "absolute",
+    top: -17,
+    width: 30,
+    height: 30,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#F6EBFF",
+    borderRadius: 15,
+    borderColor: "#FFFFFF",
+    borderWidth: 2,
+  },
   selectedLabel: { color: landingColors.violet },
   tabLabel: {
     color: landingColors.muted,
