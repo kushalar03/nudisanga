@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
+import { useReducedMotion } from "react-native-reanimated";
 import {
   setAudioModeAsync,
   useAudioPlayer,
@@ -17,7 +18,9 @@ import { GuideAvatar } from "@/components/guide-avatar";
 import { palette } from "@/components/orbit-ui";
 import { tr, type Lang, type PhraseId } from "@/content/conversations";
 import { referenceAudio } from "@/content/reference-audio";
+import { phrasebookAudio } from "@/content/phrasebook-audio";
 import { claimAudioPlayback, releaseAudioPlayback } from "@/lib/audio-focus";
+import { playLearningHaptic } from "@/lib/learning-haptics";
 
 const speeds = [
   { rate: 1, label: tr("Listen", "सुनें", "ಕೇಳಿ") },
@@ -33,7 +36,7 @@ export function MitraSpeech({
   language: Lang;
   disabled?: boolean;
 }) {
-  const source = referenceAudio[id];
+  const source = referenceAudio[id] ?? phrasebookAudio[id];
   if (!source) return null;
   return (
     <ReferencePlayer
@@ -55,6 +58,7 @@ function ReferencePlayer({
   disabled: boolean;
 }) {
   const player = useAudioPlayer(source, { updateInterval: 100 });
+  const reduced = useReducedMotion();
   const status = useAudioPlayerStatus(player);
   const [rate, setRate] = useState(1);
   const [failed, setFailed] = useState(false);
@@ -85,6 +89,7 @@ function ReferencePlayer({
 
   const play = async (speed: number) => {
     if (disabled || !status.isLoaded) return;
+    playLearningHaptic("selection");
     if (status.playing && rate === speed) {
       stop();
       releaseAudioPlayback(stop);
@@ -115,7 +120,11 @@ function ReferencePlayer({
   return (
     <View style={{ gap: 6 }}>
       <View style={styles.row}>
-        <GuideAvatar size={38} />
+        <GuideAvatar
+          size={38}
+          reducedMotion={reduced}
+          mood={status.playing ? "speaking" : "ready"}
+        />
         {speeds.map((speed) => {
           const active = status.playing && rate === speed.rate;
           const label = active

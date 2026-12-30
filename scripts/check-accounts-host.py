@@ -77,11 +77,21 @@ def verify(origin, ca_file):
         if "token" in browser_session or not {"httponly", "secure", "samesite=strict"} <= flags:
             raise RuntimeError("Browser session cookie is missing required flags")
         request(base + "/sync", 403, update, headers={"Cookie": cookie.split(";", 1)[0]})
+        _, setup = request(base + "/recovery-code", 200, credentials, token=signed_in["token"])
+        restored_credentials = dict(credentials, password=secrets.token_urlsafe(24))
+        recovery = dict(restored_credentials, code=setup["code"])
+        request(base + "/recover", 204, recovery)
+        credentials = restored_credentials
+        request(base + "/recover", 401, recovery)
+        request(base + "/sync", 401, update, token=signed_in["token"])
+        _, recovered = request(base + "/login", 200, credentials)
+        if recovered["account"] != registered["account"] or recovered["progress"] != after:
+            raise RuntimeError("Recovery did not restore the original account and progress")
     finally:
         request(base + "/delete", 204, credentials)
     request(base + "/sync", 401, update, token=signed_in["token"])
     request(base + "/login", 401, credentials)
-    print("Verified TLS, origin checks, session isolation, progress restore, logout and deletion.")
+    print("Verified TLS, origin checks, session isolation, progress restore, one-time recovery, session revocation, and deletion.")
 
 
 if __name__ == "__main__":

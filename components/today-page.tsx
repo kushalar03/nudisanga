@@ -8,9 +8,11 @@ import {
   Text,
   View,
 } from "react-native";
+import { Image } from "expo-image";
 import { MaterialCommunityIcons as Icon } from "@expo/vector-icons";
 import { landingColors } from "@/constants/landing-colors";
 import { GuideAvatar } from "@/components/guide-avatar";
+import { GlassFinish } from "@/components/glass-finish";
 import { ActionButton, PhraseText, ProgressBar } from "@/components/orbit-ui";
 import { lessons, tr, type Lang, type Lesson } from "@/content/conversations";
 import { dayKey, type LearningProgress } from "@/lib/learning-progress";
@@ -36,6 +38,12 @@ export function MitraStage({
 }) {
   const [arrival] = useState(() => new Animated.Value(1));
   const [drag] = useState(() => new Animated.Value(0));
+  const sceneryDrift = useMemo(() => Animated.multiply(drag, -0.38), [drag]);
+  const tilt = drag.interpolate({
+    inputRange: [-35, 0, 35],
+    outputRange: ["-14deg", "0deg", "14deg"],
+    extrapolate: "clamp",
+  });
   const lastSwipe = useRef(0);
 
   useEffect(() => {
@@ -101,19 +109,28 @@ export function MitraStage({
         importantForAccessibility="no-hide-descendants"
       >
         <Animated.View
-          style={[styles.halo, { transform: [{ translateY: depth(35) }] }]}
-        />
+          style={[
+            styles.scenery,
+            {
+              transform: [
+                { translateY: depth(18) },
+                { translateX: reduced ? 0 : sceneryDrift },
+              ],
+            },
+          ]}
+        >
+          <Image
+            source={require("@/assets/images/mitra-neighborhood.jpg")}
+            contentFit="cover"
+            style={StyleSheet.absoluteFill}
+          />
+        </Animated.View>
         <Animated.View
           style={[
-            styles.ring,
-            { transform: [{ translateY: depth(22) }, { rotate: "-23deg" }] },
+            styles.stageShadow,
+            { transform: [{ translateY: depth(-10) }] },
           ]}
         />
-        <Text allowFontScaling={false} style={styles.glyph}>
-          ಕ
-        </Text>
-        <View style={styles.plinth} />
-        <View style={styles.plinthTop} />
         <Animated.View
           style={[
             styles.character,
@@ -122,10 +139,17 @@ export function MitraStage({
                 { perspective: 700 },
                 { translateY: depth(-19) },
                 { translateX: drag },
+                { rotateY: tilt },
+                {
+                  translateY: arrival.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [24, 0],
+                  }),
+                },
                 {
                   rotateY: arrival.interpolate({
                     inputRange: [0, 1],
-                    outputRange: ["-18deg", "0deg"],
+                    outputRange: ["-24deg", "0deg"],
                   }),
                 },
                 {
@@ -160,6 +184,7 @@ export function MitraStage({
           ]}
         >
           <View style={styles.coachChip}>
+            <GlassFinish tone="frost" radius={24} />
             <Icon
               name="message-text-outline"
               size={16}
@@ -389,12 +414,12 @@ export function LearnPage({
 }
 
 const styles = StyleSheet.create({
-  learn: { gap: 18 },
+  learn: { gap: 15 },
   headline: {
     color: landingColors.ink,
-    fontSize: 36,
-    fontWeight: "800",
-    letterSpacing: -1.5,
+    fontSize: 39,
+    fontWeight: "900",
+    letterSpacing: -1.9,
   },
   scene: {
     borderRadius: 29,
@@ -405,57 +430,24 @@ const styles = StyleSheet.create({
   },
   stage: { height: 238, overflow: "hidden", backgroundColor: "#EAE1FE" },
   welcomeStage: { height: 226, borderRadius: 29 },
-  halo: {
+  scenery: {
     position: "absolute",
-    right: -65,
-    top: -108,
-    width: 324,
-    height: 324,
-    borderRadius: 162,
-    backgroundColor: "#F4EDFF",
+    top: -16,
+    bottom: -16,
+    left: -18,
+    right: -18,
   },
-  ring: {
-    position: "absolute",
-    left: "-8%",
-    top: 29,
-    width: "117%",
-    height: 158,
-    borderRadius: 200,
-    borderWidth: 1,
-    borderColor: "#FFFFFF",
-  },
-  glyph: {
-    position: "absolute",
-    top: 25,
-    left: "8%",
-    color: "#CCBDEF",
-    fontSize: 118,
-    lineHeight: 144,
-    fontWeight: "700",
-  },
-  plinth: {
+  stageShadow: {
     position: "absolute",
     left: "50%",
-    marginLeft: -71,
-    top: 169,
-    width: 176,
-    height: 46,
-    borderRadius: 90,
-    backgroundColor: "#BBABE7",
+    top: 178,
+    marginLeft: -43,
+    height: 14,
+    width: 86,
+    backgroundColor: "#452B6F25",
+    borderRadius: 30,
   },
-  plinthTop: {
-    position: "absolute",
-    left: "50%",
-    marginLeft: -71,
-    top: 161,
-    width: 176,
-    height: 43,
-    borderRadius: 88,
-    backgroundColor: "#F6F0FF",
-    borderWidth: 1,
-    borderColor: "#FFFFFF",
-  },
-  character: { position: "absolute", top: -3, left: "50%", marginLeft: -83 },
+  character: { position: "absolute", top: -7, left: "50%", marginLeft: -104 },
   greeting: {
     position: "absolute",
     left: 17,

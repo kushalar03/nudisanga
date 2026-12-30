@@ -10,6 +10,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   authenticateLearningAccount,
   clearLearningSession,
+  createLearningRecoveryCode,
   deleteLearningAccount,
   LearningAccountError,
   learningAccountsConfigured,
@@ -88,7 +89,9 @@ export function useAccountProgress() {
       try {
         const raw = await AsyncStorage.getItem(guestKey);
         if (raw) guest = restoreProgress(raw);
-        const session = learningAccountsConfigured ? await loadLearningSession() : null;
+        const session = learningAccountsConfigured
+          ? await loadLearningSession()
+          : null;
         const cached = session
           ? await readCache(session.account.id)
           : undefined;
@@ -282,7 +285,15 @@ export function useAccountProgress() {
     }
   };
 
+  async function createRecoveryCode(password: string) {
+    const session = current.current.signedIn?.session;
+    if (!session) throw new LearningAccountError("sign_in_required");
+    const { code } = await createLearningRecoveryCode(session, password);
+    return code;
+  }
+
   return {
+    createRecoveryCode,
     progress: state.signedIn?.progress ?? state.guest,
     setProgress,
     hydrated,

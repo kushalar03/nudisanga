@@ -11,6 +11,7 @@ import {
 } from "react-native";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useReducedMotion } from "react-native-reanimated";
+import { GlassFinish } from "@/components/glass-finish";
 import { landingColors } from "@/constants/landing-colors";
 
 import {
@@ -191,6 +192,8 @@ export function ActionButton({
 }) {
   const reduced = useReducedMotion();
   const [press] = useState(() => new Animated.Value(0));
+  const primary = variant === "primary";
+  const radius = style?.borderRadius ?? (primary ? 22 : 17);
   const respond = (down: boolean) => {
     if (reduced) return;
     Animated.spring(press, {
@@ -198,6 +201,7 @@ export function ActionButton({
       stiffness: down ? 380 : 280,
       damping: down ? 26 : 19,
       mass: 0.65,
+      isInteraction: false,
       useNativeDriver: Platform.OS !== "web",
     }).start();
   };
@@ -213,6 +217,7 @@ export function ActionButton({
       style={
         !reduced && {
           transform: [
+            { perspective: 720 },
             {
               translateY: press.interpolate({
                 inputRange: [0, 1],
@@ -223,6 +228,12 @@ export function ActionButton({
               scale: press.interpolate({
                 inputRange: [0, 1],
                 outputRange: [1, 0.975],
+              }),
+            },
+            {
+              rotateX: press.interpolate({
+                inputRange: [0, 1],
+                outputRange: ["0deg", primary ? "-5deg" : "0deg"],
               }),
             },
           ],
@@ -240,15 +251,15 @@ export function ActionButton({
         style={({ pressed }) => [
           {
             minHeight: 54,
-            borderRadius: 17,
+            borderRadius: radius,
             paddingHorizontal: 16,
             flexDirection: "row",
             alignItems: "center",
             justifyContent: "space-between",
             backgroundColor: colors.bg,
             shadowColor: palette.accent,
-            shadowOffset: { width: 0, height: pressed ? 2 : 5 },
-            shadowOpacity: pressed ? 0.08 : 0.17,
+            shadowOffset: { width: 0, height: pressed ? 2 : primary ? 7 : 5 },
+            shadowOpacity: pressed ? 0.08 : primary ? 0.25 : 0.14,
             shadowRadius: pressed ? 4 : 9,
             elevation: pressed ? 2 : 4,
             opacity: disabled ? 0.55 : pressed ? 0.94 : 1,
@@ -256,6 +267,13 @@ export function ActionButton({
           style,
         ]}
       >
+        {primary && (
+          <GlassFinish
+            tone="violet"
+            radius={radius}
+            reflection={reduced ? undefined : press}
+          />
+        )}
         <Text
           style={{
             color: colors.fg,
@@ -278,7 +296,11 @@ export function ActionButton({
             backgroundColor:
               variant === "warm"
                 ? "rgba(33,49,76,0.08)"
-                : "rgba(255,255,255,0.22)",
+                : primary
+                  ? "#2A155B66"
+                  : "rgba(255,255,255,0.22)",
+            borderWidth: primary ? 1 : 0,
+            borderColor: "#FFFFFF45",
           }}
         >
           <MaterialCommunityIcons

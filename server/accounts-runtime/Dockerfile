@@ -7,9 +7,9 @@ RUN apt-get update \
     && npm cache clean --force
 
 WORKDIR /app
-COPY package.json pnpm-lock.yaml ./
+COPY --chmod=0644 package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile --prod --ignore-scripts
-COPY --chown=node:node account-server.cjs ./
+COPY --chown=node:node --chmod=0644 account-server.cjs ./
 COPY railway-entrypoint.sh /usr/local/bin/railway-entrypoint
 RUN chmod 0755 /usr/local/bin/railway-entrypoint
 

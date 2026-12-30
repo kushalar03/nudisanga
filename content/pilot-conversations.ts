@@ -203,6 +203,39 @@ export const pilotConversations: Readonly<
       choices: ["glassWater", "repeat", "hereThanks"],
     },
   ],
+  "order-quantity": [
+    {
+      reply: {
+        question: "order-quantity-partner",
+        answer: "order-quantity-reply",
+        variants: [
+          "ಎರಡು ಕಾಫಿ ಬೇಕು",
+          "ನನಗೆ ಎರಡು ಕಾಫಿ ಬೇಕು",
+          "ನಮಗೆ ಎರಡು ಕಾಫಿ ಬೇಕು",
+          "ನಮಗೆ ಎರಡು ಕಾಫಿ ಕೊಡಿ",
+          "ದಯವಿಟ್ಟು ಎರಡು ಕಾಫಿ ಕೊಡಿ",
+          "ಎರಡು ಕಾಫಿ ಕೊಡಿ ದಯವಿಟ್ಟು",
+          "ಎರಡು ಕಾಫಿ",
+        ],
+      },
+      choices: ["tea", "order-quantity-reply", "glassWater"],
+    },
+    {
+      reply: {
+        question: "ask-for-bill-partner",
+        answer: "ask-for-bill-reply",
+        variants: [
+          "ಬಿಲ್ ಕೊಡಿ",
+          "ದಯವಿಟ್ಟು ಬಿಲ್ ಕೊಡಿ",
+          "ಬಿಲ್ ಬೇಕು",
+          "ಇಲ್ಲ ಬಿಲ್ ಕೊಡಿ",
+          "ಬೇಡ ಬಿಲ್ ಬೇಕು",
+          "ಬೇಡ ದಯವಿಟ್ಟು ಬಿಲ್ ಕೊಡಿ",
+        ],
+      },
+      choices: ["glassWater", "yesSugar", "ask-for-bill-reply"],
+    },
+  ],
 };
 
 export function rehearsalTurns(

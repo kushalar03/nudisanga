@@ -10,6 +10,7 @@ type Draft = {
   id: string;
   title: Translation;
   goal: Translation;
+  note?: Translation;
   lines: readonly [opening: Line, partner: Line, reply: Line];
   recap?: true;
 };
@@ -169,6 +170,11 @@ export const curriculum = [
         id: "order-quantity",
         title: ["Order for two", "दो लोगों के लिए मँगाएँ", "ಇಬ್ಬರಿಗೆ ಕೇಳಿ"],
         goal: ["Order two coffees.", "दो कॉफ़ी मँगाएँ।", "ಎರಡು ಕಾಫಿ ಕೇಳಿ."],
+        note: [
+          "Eraḍu means ‘two’. Put it before kāphi, then add koḍi to ask politely.",
+          "‘ಎರಡು’ का मतलब ‘दो’ है। इसे ‘ಕಾಫಿ’ से पहले कहें और विनम्रता से माँगने के लिए ‘ಕೊಡಿ’ जोड़ें।",
+          "‘ಎರಡು’ ಅನ್ನು ‘ಕಾಫಿ’ಗೆ ಮುಂಚೆ ಹೇಳಿ. ಗೌರವದಿಂದ ಕೇಳಲು ‘ಕೊಡಿ’ ಸೇರಿಸಿ.",
+        ],
         lines: [
           ["ನಮಸ್ಕಾರ.", "Namaskāra", "Hello.", "नमस्कार।"],
           ["ಏನು ಬೇಕು?", "Ēnu bēku?", "What would you like?", "क्या चाहिए?"],

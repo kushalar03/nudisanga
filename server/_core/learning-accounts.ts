@@ -38,6 +38,13 @@ const credentials = z.object({
   password: z.string().min(15).max(128),
   browser: z.boolean().default(false),
 });
+const recoveryRequest = credentials.extend({
+  code: z
+    .string()
+    .trim()
+    .toLowerCase()
+    .regex(/^[a-f0-9]{48}$/),
+});
 const syncRequest = z.object({
   accountId: z.uuid(),
   before: accountProgressSchema,
@@ -152,6 +159,10 @@ export function createLearningAccounts(
       accountId TEXT NOT NULL REFERENCES learning_accounts(id) ON DELETE CASCADE,
       expiresAt INTEGER NOT NULL
     );
+    CREATE TABLE IF NOT EXISTS learning_recovery (
+      accountId TEXT PRIMARY KEY REFERENCES learning_accounts(id) ON DELETE CASCADE,
+      codeHash TEXT NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS learning_sessions_account_expiry ON learning_sessions(accountId, expiresAt);
     CREATE INDEX IF NOT EXISTS learning_sessions_expiry ON learning_sessions(expiresAt);
   `);
@@ -185,6 +196,21 @@ export function createLearningAccounts(
   );
   const updateProgress = db.prepare(
     "UPDATE learning_accounts SET progress = ? WHERE id = ?",
+  );
+  const saveRecovery = db.prepare(
+    "INSERT INTO learning_recovery VALUES (?, ?) ON CONFLICT(accountId) DO UPDATE SET codeHash = excluded.codeHash",
+  );
+  const findRecovery = db.prepare(
+    "SELECT accountId FROM learning_recovery WHERE accountId = ? AND codeHash = ?",
+  );
+  const consumeRecovery = db.prepare(
+    "DELETE FROM learning_recovery WHERE accountId = ? AND codeHash = ?",
+  );
+  const updatePassword = db.prepare(
+    "UPDATE learning_accounts SET salt = ?, passwordKey = ? WHERE id = ?",
+  );
+  const revokeAccountSessions = db.prepare(
+    "DELETE FROM learning_sessions WHERE accountId = ?",
   );
   const dummySalt = randomBytes(24).toString("hex");
   const dummyKey = randomBytes(64);
@@ -329,7 +355,12 @@ export function createLearningAccounts(
           const expected = account
             ? Buffer.from(account.passwordKey, "hex")
             : dummyKey;
-          if (!timingSafeEqual(key, expected) || !account) {
+          if (
+            !timingSafeEqual(key, expected) ||
+            !account ||
+            (findAccount.get(username) as Account | undefined)?.passwordKey !==
+              account.passwordKey
+          ) {
             audit("login_denied");
             res.status(401).json({ error: "incorrect_credentials" });
             return;
@@ -358,6 +389,94 @@ export function createLearningAccounts(
   router.get("/delete-account", accountDeletionPage);
   router.post("/register", authMiddleware, run(authenticate(true)));
   router.post("/login", authMiddleware, run(authenticate(false)));
+
+  router.post(
+    "/recovery-code",
+    authMiddleware,
+    run(async (req, res) => {
+      const token = sessionHash(req);
+      const account =
+        token && (findSession.get(token, Date.now()) as Account | undefined);
+      const { username, password } = res.locals.credentials as z.infer<
+        typeof credentials
+      >;
+      if (!account || account.username !== username) {
+        res.status(401).json({ error: "sign_in_required" });
+        return;
+      }
+      if (activeHashes >= 2) {
+        res.status(429).json({ error: "too_many_attempts" });
+        return;
+      }
+      activeHashes++;
+      try {
+        const key = await passwordKey(password, account.salt);
+        const latest = findSession.get(token, Date.now()) as
+          | Account
+          | undefined;
+        if (
+          !latest ||
+          latest.passwordKey !== account.passwordKey ||
+          !timingSafeEqual(key, Buffer.from(account.passwordKey, "hex"))
+        ) {
+          res.status(401).json({ error: "incorrect_credentials" });
+          return;
+        }
+        const code = randomBytes(24).toString("hex");
+        saveRecovery.run(account.id, hashToken(code));
+        res.json({ code });
+        audit("recovery_code_created");
+      } finally {
+        activeHashes--;
+      }
+    }),
+  );
+
+  router.post(
+    "/recover",
+    ...authMiddleware,
+    run(async (req, res) => {
+      const input = recoveryRequest.safeParse(req.body);
+      if (!input.success) {
+        res.status(400).json({ error: "invalid_recovery" });
+        return;
+      }
+      const { username, password, code } = input.data;
+      const account = findAccount.get(username) as Account | undefined;
+      const digest = hashToken(code);
+      if (!account || !findRecovery.get(account.id, digest)) {
+        res.status(401).json({ error: "invalid_recovery" });
+        return;
+      }
+      if (activeHashes >= 2) {
+        res.status(429).json({ error: "too_many_attempts" });
+        return;
+      }
+      activeHashes++;
+      try {
+        const salt = randomBytes(24).toString("hex");
+        const key = await passwordKey(password, salt);
+        db.exec("BEGIN IMMEDIATE");
+        try {
+          if (!consumeRecovery.run(account.id, digest).changes) {
+            db.exec("ROLLBACK");
+            res.status(401).json({ error: "invalid_recovery" });
+            return;
+          }
+          updatePassword.run(salt, key.toString("hex"), account.id);
+          revokeAccountSessions.run(account.id);
+          db.exec("COMMIT");
+        } catch (error) {
+          db.exec("ROLLBACK");
+          throw error;
+        }
+        res.clearCookie(cookieName, cookieOptions).sendStatus(204);
+        audit("account_recovered");
+      } finally {
+        activeHashes--;
+      }
+    }),
+  );
 
   router.post(
     "/delete",

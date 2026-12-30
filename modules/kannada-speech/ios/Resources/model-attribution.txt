@@ -15,6 +15,12 @@ using AI4Bharat and Hugging Face Indic Parler-TTS (Apache 2.0 checkpoint).
 The text is authored for Kannada Daily. The TTS checkpoint is not distributed.
 https://huggingface.co/ai4bharat/indic-parler-tts
 
+Additional phrasebook recordings were rendered locally in the Charvi voice
+with Oomni Mithi v1 Edge (Apache 2.0), using Maya2-native, Kokoro-82M,
+AI4Bharat IndicBERT, the Maya text normaliser, Misaki, and eSpeak NG.
+Only the compressed recordings are included in the app.
+https://huggingface.co/Oomni/mithi-v1-edge/tree/7daa03162a35644293950c8db367d9690e9552ee
+
 SHA-256:
 40f8b318a22bb2f1ba943bb7d897369776707b98b746821e914420aa82619813  model.int8.onnx
 090a14e8900722258e715b78b9de35a0d74d04cca537d16fd09811e263b3f84e  nemo80_conv.onnx

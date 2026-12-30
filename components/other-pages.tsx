@@ -1,6 +1,14 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
+  setAudioModeAsync,
+  useAudioPlayer,
+  useAudioPlayerStatus,
+} from "expo-audio";
+import { playLearningHaptic } from "@/lib/learning-haptics";
+import {
+  AppState,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -36,6 +44,9 @@ import { rehearsalTurns } from "@/content/pilot-conversations";
 import { streakDays, type LearningProgress } from "@/lib/learning-progress";
 import { RehearsalAudio } from "@/components/rehearsal-audio";
 import { DueReview } from "@/components/due-review";
+import { phrasebookAudio } from "@/content/phrasebook-audio";
+import { referenceAudio } from "@/content/reference-audio";
+import { claimAudioPlayback, releaseAudioPlayback } from "@/lib/audio-focus";
 
 export function PracticePage({
   language,
@@ -133,6 +144,8 @@ export function PracticePage({
             key={`${lesson.id}:${step}`}
             language={language}
             id={id}
+            guideName={progress.guideName.trim() || "Mitra"}
+            reduced={reduced}
           />
           <ActionButton
             title={
@@ -201,6 +214,7 @@ export function PracticePage({
                     accessibilityState={{ selected: item.id === lesson.id }}
                     accessibilityLabel={item.title[language]}
                     onPress={() => {
+                      playLearningHaptic("selection");
                       setStep(0);
                       setChooserOpen(false);
                       onSelectLesson(item);
@@ -244,6 +258,58 @@ export function PhrasebookPage({
   const [onlySaved, setOnlySaved] = useState(false);
   const [query, setQuery] = useState("");
   const [searchFocused, setSearchFocused] = useState(false);
+  const [currentClip, setCurrentClip] = useState<PhraseId | null>(null);
+  const [failedClip, setFailedClip] = useState<PhraseId | null>(null);
+  const player = useAudioPlayer(null);
+  const { playing } = useAudioPlayerStatus(player);
+  const stop = useCallback(() => player.pause(), [player]);
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (state) => {
+      if (state === "active") return;
+      releaseAudioPlayback(stop);
+      stop();
+    });
+    return () => {
+      releaseAudioPlayback(stop);
+      subscription.remove();
+    };
+  }, [stop]);
+
+  async function listen(id: PhraseId) {
+    playLearningHaptic("selection");
+    if (currentClip === id && playing) {
+      stop();
+      releaseAudioPlayback(stop);
+      return;
+    }
+    const ownsPlayback = claimAudioPlayback(stop);
+    setCurrentClip(id);
+    setFailedClip(null);
+    try {
+      const source = referenceAudio[id] ?? phrasebookAudio[id];
+      if (!source) {
+        setFailedClip(id);
+        releaseAudioPlayback(stop);
+        return;
+      }
+      if (Platform.OS !== "web") {
+        await setAudioModeAsync({
+          allowsRecording: false,
+          playsInSilentMode: true,
+        });
+      }
+      if (!ownsPlayback()) return;
+      player.replace(source);
+      player.play();
+    } catch {
+      if (ownsPlayback()) {
+        setFailedClip(id);
+        releaseAudioPlayback(stop);
+      }
+    }
+  }
+
   const needle = query.trim().normalize("NFC").toLocaleLowerCase();
   const visible = (onlySaved ? saved : phraseIds).filter((id) =>
     Object.values(phrases[id]).some((text) =>
@@ -314,18 +380,51 @@ export function PhrasebookPage({
           </Text>
         </Panel>
       )}
-      {visible.map((id) => (
-        <Panel key={id} style={styles.rowPanel}>
-          <View style={{ flex: 1 }}>
-            <PhraseText id={id} language={language} />
-          </View>
-          <SaveButton
-            language={language}
-            saved={saved.includes(id)}
-            onPress={() => onToggleSave(id)}
-          />
-        </Panel>
-      ))}
+      {visible.map((id) => {
+        const isPlaying = currentClip === id && playing;
+        const label = (
+          isPlaying
+            ? tr("Pause phrase", "वाक्य रोकें", "ಮಾತನ್ನು ವಿರಾಮಗೊಳಿಸಿ")
+            : tr("Listen to phrase", "वाक्य सुनें", "ಮಾತನ್ನು ಕೇಳಿ")
+        )[language];
+        return (
+          <Panel key={id} style={styles.rowPanel}>
+            <View style={{ flex: 1 }}>
+              <PhraseText id={id} language={language} />
+              {failedClip === id && (
+                <Text style={styles.body} accessibilityLiveRegion="polite">
+                  {
+                    tr(
+                      "Couldn’t play this phrase. Try again.",
+                      "वाक्य नहीं चल सका। फिर से कोशिश करें।",
+                      "ಈ ಮಾತನ್ನು ಪ್ಲೇ ಮಾಡಲಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
+                    )[language]
+                  }
+                </Text>
+              )}
+            </View>
+            <View style={{ gap: 8 }}>
+              <Pressable
+                style={styles.node}
+                accessibilityRole="button"
+                accessibilityLabel={`${label}: ${phrases[id].kn}`}
+                onPress={() => void listen(id)}
+              >
+                <Icon
+                  name={isPlaying ? "pause" : "volume-high"}
+                  size={23}
+                  color={palette.accent}
+                />
+              </Pressable>
+              <SaveButton
+                language={language}
+                saved={saved.includes(id)}
+                onPress={() => onToggleSave(id)}
+              />
+            </View>
+          </Panel>
+        );
+      })}
     </View>
   );
 }
@@ -461,7 +560,10 @@ function Chip({
     <Pressable
       accessibilityRole="button"
       accessibilityState={{ selected }}
-      onPress={onPress}
+      onPress={() => {
+        if (!selected) playLearningHaptic("selection");
+        onPress();
+      }}
       style={({ pressed }) => [
         styles.chip,
         selected && styles.selectedChip,

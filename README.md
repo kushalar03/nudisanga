@@ -6,11 +6,11 @@ NudiSanga teaches Kannada with explanations in English, Hindi, or Kannada. Study
 
 ## Try it
 
-- Get an Android APK from [Kannada Daily Releases](https://github.com/kushalar03/nudisanga/releases/download/v1.0.11/NudiSanga-1.0.11.apk).
-- For a quick speech check, open **First hellos** or **At the tea stall** in a native build, enable airplane mode with Wi-Fi off, and try **Reply in Kannada**.
-- The GitHub iOS archive is for the iPhone simulator. A physical iPhone requires a separately signed device build.
+- Get the signed APK from [NudiSanga Releases](https://github.com/kushalar03/nudisanga/releases).
+- For a quick speech check, open **First hellos**, **At the tea stall**, or **Order for two** in a native build, enable airplane mode with Wi-Fi off, and try **Reply in Kannada**.
+- This release provides an Android APK. The iOS source is included in the repo. Installing on a physical iPhone requires a separately signed device build.
 
-Lesson text, English and Hindi meanings, and reference audio are bundled. Four pilot lessons support local Kannada speech recognition. Available reference clips play at normal and slow speeds. The pilot audio is pre-rendered, and **Speak** supports record and replay on mobile. Guest progress is stored on the device. Optional account sync uses a separate HTTPS service.
+Lesson text, English and Hindi meanings, and reference audio are bundled. Five lessons support locally checked spoken replies. Lesson clips play at normal and slow speeds, and all 133 Phrasebook entries have offline audio. **Speak** supports local recording and replay on mobile. Guest progress is stored on the device. Optional account sync uses a separate HTTPS service.
 
 ## Develop locally
 
@@ -37,6 +37,14 @@ The setup script restores the pinned INT8 Kannada model and checks its SHA-256 a
 
 The checked-in native projects contain custom speech and packaging configuration. For a signed Android guest build, set `KANNADA_OFFLINE_GUEST=1` and point `KANNADA_ANDROID_SIGNING_DIR` to a private directory containing `kannada-daily-release.p12` and `keystore-password`. Run `./gradlew :app:assembleRelease` from `android/`. The guest release manifest removes Android's internet permission. Release keys are managed outside Git.
 
+### Account sync
+
+For an account-enabled native build, set `EXPO_PUBLIC_API_BASE_URL` to the exact HTTPS origin of the NudiSanga account service and leave `KANNADA_OFFLINE_GUEST` unset. Use the same origin on Android and iOS. In the app, open **You → Account** to create an account, optionally import progress from the device, and sign in with the same username and password on another device. Lessons and speech use bundled assets. Only account actions and progress sync require a connection.
+
+While signed in, use **Create a recovery code** and save the one-time code privately. To regain access, choose **Reset password** on the sign-in screen and enter your username, the saved code, and a new password. Completing recovery signs out previous sessions and preserves learning progress.
+
+The account service stores progress in SQLite on a persistent volume. See [deployment and account verification](implementation-plan.md#accounts-and-progress) for the service setup and the disposable-account smoke test.
+
 ## Project layout
 
 | Path | Purpose |
@@ -48,7 +56,7 @@ The checked-in native projects contain custom speech and packaging configuration
 | `server/`, `shared/` | Optional account service and shared progress format |
 | `tests/` | Dialogue, review, and account tests |
 
-The [implementation plan](implementation-plan.md) describes the curriculum, language review, speech validation, and account deployment.
+The [implementation plan](implementation-plan.md) describes the curriculum, language review, speech validation, and account deployment. The [curriculum audit](curriculum-audit.md) records the baseline used to plan guided practice and independent recall.
 
 ## Licensing and attribution
 

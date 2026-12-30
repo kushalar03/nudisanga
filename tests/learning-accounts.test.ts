@@ -86,6 +86,11 @@ it("retains progress after restart and limits access to the signed-in account", 
     const restored = await (await instance.send("login", firstDevice)).json();
     expect(restored.account.id).toBe(original.account.id);
     expect(restored.progress).toEqual(progress);
+    const secondDevice = await (
+      await instance.send("login", firstDevice)
+    ).json();
+    expect(secondDevice.token).not.toBe(restored.token);
+    expect(secondDevice.progress).toEqual(progress);
 
     const other = await (
       await instance.send("register", { username: "another-learner", password })
@@ -112,11 +117,36 @@ it("retains progress after restart and limits access to the signed-in account", 
       await instance.send(
         "sync",
         { ...firstUpdate, before: progress, after: secondChange },
-        restored.token,
+        secondDevice.token,
       )
     ).json();
     expect(merged.progress.saved).toEqual(["how", "fine"]);
     expect(merged.progress.completed).toEqual(["hello", "tea", "market"]);
+    const setup = await instance.send(
+      "recovery-code",
+      firstDevice,
+      restored.token,
+    );
+    expect(setup.status).toBe(200);
+    const { code } = await setup.json();
+    const recoveredCredentials = {
+      ...firstDevice,
+      password: "a-new-account-passphrase",
+    };
+    const reset = { ...recoveredCredentials, code };
+    expect((await instance.send("recover", reset)).status).toBe(204);
+    expect((await instance.send("recover", reset)).status).toBe(401);
+    expect(
+      (await instance.send("sync", firstUpdate, restored.token)).status,
+    ).toBe(401);
+    expect(
+      (await instance.send("sync", firstUpdate, secondDevice.token)).status,
+    ).toBe(401);
+    const recovered = await (
+      await instance.send("login", recoveredCredentials)
+    ).json();
+    expect(recovered.account.id).toBe(original.account.id);
+    expect(recovered.progress).toEqual(merged.progress);
     expect(
       (
         await instance.send("delete", {
@@ -126,12 +156,16 @@ it("retains progress after restart and limits access to the signed-in account", 
       ).status,
     ).toBe(401);
     expect(
-      (await instance.send("delete", firstDevice, restored.token)).status,
+      (await instance.send("delete", recoveredCredentials, recovered.token))
+        .status,
     ).toBe(204);
     expect(
       (await instance.send("sync", firstUpdate, restored.token)).status,
     ).toBe(401);
     expect((await instance.send("login", firstDevice)).status).toBe(401);
+    expect(
+      (await instance.send("sync", firstUpdate, secondDevice.token)).status,
+    ).toBe(401);
   } finally {
     await instance.close();
     await rm(directory, { recursive: true, force: true });
